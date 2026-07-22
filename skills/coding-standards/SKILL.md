@@ -1,18 +1,18 @@
 ---
 name: coding-standards
-description: "优志愿 iOS 编码规范。包含注释规约、代码可读性、SwiftLint 配置、UI布局规范、MARK 分段、屏幕适配、常用控件与工具、Review 检查标准。USE FOR: 代码审查、代码风格校验、SwiftLint 规则、MARK 分段、注释规范、UI布局检查。DO NOT USE FOR: 命名检查、资源命名、路由规范、功能实现、架构设计、依赖管理。"
+description: "iOS / Swift 编码规范。包含注释规约、代码可读性、SwiftLint 配置、UI布局规范、MARK 分段、屏幕适配、Review 检查标准。USE FOR: 代码审查、代码风格校验、SwiftLint 规则、MARK 分段、注释规范、UI布局检查。DO NOT USE FOR: 命名检查、资源命名、功能实现、架构设计、依赖管理。"
 license: MIT
 metadata:
   author: youzy
   version: "2.0.0"
 ---
 
-# 优志愿 iOS 编码规范
+# iOS / Swift 编码规范
 
-基于项目 Wiki 开发手册和 SwiftLint 配置，定义优志愿 iOS 项目的编码、注释、布局等规范。
+面向 Swift / iOS 项目的编码、注释、布局等通用规范。基于社区常见实践（raywenderlich/swift-style-guide、Apple 官方指南）整理。
 
 > 命名规范见 [naming-conventions skill](../naming-conventions/SKILL.md)
-> 项目结构见 [MEMORY.md](../../../../MEMORY.md) 目录结构章节
+> 项目结构、依赖、构建命令等上下文由各项目根目录 `AGENTS.md` 维护
 
 ## 1. 注释规约
 
@@ -146,7 +146,7 @@ enum College {
 
 **禁用规则**: force_cast, large_tuple, multiple_closures_with_trailing_closure, nesting, empty_parentheses_with_trailing_closure, type_name, force_try, inclusive_language
 
-**排除目录**: Pods, Carthage, YouZhiYuanTests, YouZhiYuanUITests
+**排除目录**: Pods, Carthage, `{{项目名}}Tests`, `{{项目名}}UITests`
 
 > SwiftLint 警告必须处理，不可随意关闭规则
 
@@ -289,51 +289,19 @@ extension ViewController {
 | `kAdaptedWith(_:)` | 宽度适配 |
 | `SCREEN_RATIO_CEIL(a:)` | 取整适配 |
 
-## 6. 常用控件与工具
+## 6. 项目专有控件与扩展
 
-### Widget 控件
-| 控件 | 用途 |
-|------|------|
-| Preview | 图片预览（Lantern 封装） |
-| InputViewController | 输入框（present 转场，自带背景遮罩） |
-| ZEMenuView | 菜单栏 |
-| ReadMoreTextView | 展开收起文本 |
-| PageController | UIPageViewController 封装，左右滑动切换 |
-| DataSource | TableView/CollectionView DataSource 封装 |
-| TagListView | 左对齐标签视图 |
-| BannerCycleView | 轮播视图 |
-| CountingLabel | 数字动画 |
+> 每个项目自行维护常用控件、工具与扩展方法清单，写入项目根目录 `AGENTS.md`，不在本通用规范内列举。
 
-### Utils 工具
-| 工具 | 用途 |
-|------|------|
-| EGDate | 时间转换 |
-| IAP | 内购封装（含丢单处理） |
-| Payment | 支付宝/微信支付封装 |
-| PresentationController | 转场动画 |
-| UFile | 图片上传加密 |
-| Updater | 版本更新 |
-| UrlAnalyze | URL 解析（后台配置跳转规则） |
+参考维度：
 
-## 7. 项目扩展方法参考
+| 类别 | 维护要点 |
+|------|---------|
+| Widget 控件 | 控件名、用途、所属模块 |
+| Utils 工具 | 工具名、职责、是否含丢单/支付等关键逻辑 |
+| Extension | 扩展的类型、用途（如 `String+Verify`、`UIColor+Extension`） |
 
-| 扩展 | 用途 |
-|------|------|
-| String+Verify | 手机号等验证 |
-| UIColor+Extension | 颜色 |
-| UIButton+Extension | 按钮 |
-| UIViewController+Alert | 便捷弹窗 alert |
-| UIImage+Extension | 图片相关 |
-| String+Extension | 字符串高度、转换 |
-| UIViewController+Alpha | 导航栏透明 |
-| UIViewController+Transitions | 转场 |
-| UITableView+Extension | cell 快捷注册、占位图 |
-| UICollectionView+Extension | cell 快捷注册 |
-| Int+Extension | 数字转换 |
-| Bundle+Version | 版本号相关 |
-| CGSize+Extension | 坐标 |
-
-## 8. Review 检查标准
+## 7. Review 检查标准
 
 ### 8.1 注释检查
 

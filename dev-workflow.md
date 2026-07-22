@@ -130,7 +130,8 @@
 - **Skill 声明规则**：
   - `coding-standards` — 默认必选（编码风格、MARK 分段、SwiftLint）
   - `naming-conventions` — 新增类/协议/常量/资源时必选
-  - `urouter` — 涉及路由修改时必选
+  - `os-logger` — 涉及日志记录时必选
+  - `urouter` — 新增路由、实现 Routable、拦截器开发时必选
   - 在 plan 中以单独章节列出，方便批注时审查
 - **模板选择**：
   - **Swift Feature**：适合新功能开发、复杂业务流程、需要多阶段验收

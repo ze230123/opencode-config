@@ -19,9 +19,11 @@ mode: subagent
 
 | 项目 | 命令 | 通过标准 |
 |------|------|---------|
-| 编译 | `xcodebuild -workspace YouZhiYuan.xcworkspace -scheme YouZhiYuan-Develop -sdk iphoneos -destination 'generic/platform=iOS' quiet build` | 无错误 |
-| Lint | `swiftlint lint --path YouZhiYuan` | 无新增 warning |
+| 编译 | `xcodebuild -workspace {{项目名}}.xcworkspace -scheme {{scheme}} -sdk iphoneos -destination 'generic/platform=iOS' quiet build` | 无错误 |
+| Lint | `swiftlint lint --path {{项目主模块}}` | 无新增 warning |
 | 测试 | 按实际测试方案执行 | 通过 |
+
+> 实际 workspace / scheme / 主模块名以目标项目 `AGENTS.md` 为准。
 
 ### 3. 创建 Review 文档
 

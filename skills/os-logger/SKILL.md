@@ -11,6 +11,8 @@ metadata:
 
 `os.Logger` 是 Apple 系统框架 `os` 模块提供的原生日志 API（iOS 14+ / macOS 11+），无需第三方依赖，底层走 `os_log`，自动获得性能优化和系统级日志管理。
 
+> 文中 `com.example.app` 为占位符示例，实际使用时替换为目标项目的 reverse-DNS subsystem（如 `com.yourcompany.yourapp`）。
+
 > 项目编码规范禁止使用 `print`（Release 环境也打印），应使用 `os.Logger` 替代。详见 [coding-standards skill](../coding-standards/SKILL.md) §4
 > 命名规范见 [naming-conventions skill](../naming-conventions/SKILL.md)
 
@@ -29,7 +31,7 @@ import os
 ```
 
 ```swift
-let logger = Logger(subsystem: "com.eagersoft.youzy", category: "Network")
+let logger = Logger(subsystem: "com.example.app", category: "Network")
 ```
 
 ### 默认 Logger
@@ -48,7 +50,7 @@ logger.info("这是一条默认日志")
 每个模块/类声明静态 Logger，避免重复创建：
 
 ```swift
-private static let logger = Logger(subsystem: "com.eagersoft.youzy", category: "Network")
+private static let logger = Logger(subsystem: "com.example.app", category: "Network")
 
 func fetchData() {
     Self.logger.debug("开始请求")
@@ -59,9 +61,9 @@ func fetchData() {
 
 ```swift
 enum AppLog {
-    static let network = Logger(subsystem: "com.eagersoft.youzy", category: "Network")
-    static let database = Logger(subsystem: "com.eagersoft.youzy", category: "Database")
-    static let ui = Logger(subsystem: "com.eagersoft.youzy", category: "UI")
+    static let network = Logger(subsystem: "com.example.app", category: "Network")
+    static let database = Logger(subsystem: "com.example.app", category: "Database")
+    static let ui = Logger(subsystem: "com.example.app", category: "UI")
 }
 ```
 
@@ -92,7 +94,7 @@ logger.fault("数据损坏，无法恢复")
 不在代码中控制级别过滤。通过系统工具配置：
 
 - **Console.app**：按 subsystem/category/级别过滤
-- **命令行**：`log stream --predicate 'subsystem == "com.eagersoft.youzy"' --level debug`
+- **命令行**：`log stream --predicate 'subsystem == "com.example.app"' --level debug`
 - **Xcode**：Console 中选择日志级别
 
 Debug 级别在 Release 构建中默认不输出，无需代码级过滤。
@@ -219,9 +221,9 @@ logger.debug("Token \(token, privacy: .private(mask: .none))")
 使用反向域名格式，标识应用或模块：
 
 ```swift
-"com.eagersoft.youzy"          // 主应用
-"com.eagersoft.youzy.network"  // 网络模块
-"com.eagersoft.youzy.storage"  // 存储模块
+"com.example.app"          // 主应用
+"com.example.app.network"  // 网络模块
+"com.example.app.storage"  // 存储模块
 ```
 
 ### Category
@@ -249,23 +251,23 @@ logger.debug("Token \(token, privacy: .private(mask: .none))")
 
 1. 打开 Console.app
 2. 选择设备/模拟器
-3. 搜索栏输入：`subsystem:com.eagersoft.youzy`
+3. 搜索栏输入：`subsystem:com.example.app`
 4. 按级别过滤：Action → Include Info / Debug 等
 
 ### 命令行工具
 
 ```bash
 # 实时查看
-log stream --predicate 'subsystem == "com.eagersoft.youzy"' --level debug
+log stream --predicate 'subsystem == "com.example.app"' --level debug
 
 # 按类别过滤
-log stream --predicate 'subsystem == "com.eagersoft.youzy" AND category == "Network"'
+log stream --predicate 'subsystem == "com.example.app" AND category == "Network"'
 
 # 只看错误
-log stream --predicate 'subsystem == "com.eagersoft.youzy"' --level error
+log stream --predicate 'subsystem == "com.example.app"' --level error
 
 # 导出日志
-log show --predicate 'subsystem == "com.eagersoft.youzy"' --last 1h > app.log
+log show --predicate 'subsystem == "com.example.app"' --last 1h > app.log
 ```
 
 ### Xcode Console
@@ -285,7 +287,7 @@ func fetchRecentLogs(seconds: TimeInterval = 60) async throws -> [OSLogEntryLog]
     let entries = try store.getEntries(at: position)
     return entries
         .compactMap { $0 as? OSLogEntryLog }
-        .filter { $0.subsystem == "com.eagersoft.youzy" }
+        .filter { $0.subsystem == "com.example.app" }
 }
 ```
 
@@ -363,7 +365,7 @@ actor InMemoryLogger: Loggable {
 class NetworkService {
     let logger: Loggable
 
-    init(logger: Loggable = SystemLogger(subsystem: "com.eagersoft.youzy", category: "Network")) {
+    init(logger: Loggable = SystemLogger(subsystem: "com.example.app", category: "Network")) {
         self.logger = logger
     }
 
@@ -432,7 +434,7 @@ logger.error("数据解析错误: \(errorMessage)")
 
 ```swift
 actor DataStore {
-    private static let logger = Logger(subsystem: "com.eagersoft.youzy", category: "Database")
+    private static let logger = Logger(subsystem: "com.example.app", category: "Database")
 
     func save(_ item: Item) async throws {
         Self.logger.debug("开始保存数据")
@@ -456,7 +458,7 @@ Task {
 
 ```swift
 struct ProfileView: View {
-    private static let logger = Logger(subsystem: "com.eagersoft.youzy", category: "UI")
+    private static let logger = Logger(subsystem: "com.example.app", category: "UI")
 
     var body: some View {
         List {
@@ -506,7 +508,7 @@ func loadProfile() async {
 ```swift
 import os
 
-let signposter = OSSignposter(subsystem: "com.eagersoft.youzy", category: "Network")
+let signposter = OSSignposter(subsystem: "com.example.app", category: "Network")
 
 func fetchUserData() async {
     let signpostID = signposter.makeSignpostID()
@@ -546,12 +548,12 @@ func fetchUserData() async {
 ```swift
 // ✅ 好：静态常量，整个类共享
 class NetworkManager {
-    private static let logger = Logger(subsystem: "com.eagersoft.youzy", category: "Network")
+    private static let logger = Logger(subsystem: "com.example.app", category: "Network")
 }
 
 // ❌ 差：每次调用创建新实例
 func fetch() {
-    let logger = Logger(subsystem: "com.eagersoft.youzy", category: "Network")
+    let logger = Logger(subsystem: "com.example.app", category: "Network")
 }
 ```
 
@@ -579,14 +581,14 @@ logger.info("用户 \(email) 登录")
 // ✅ 好：通过初始化参数传入
 class MyLibrary {
     private let logger: Loggable
-    init(logger: Loggable = SystemLogger(subsystem: "com.eagersoft.youzy.lib", category: "Core")) {
+    init(logger: Loggable = SystemLogger(subsystem: "com.example.app.lib", category: "Core")) {
         self.logger = logger
     }
 }
 
 // ✅ 可接受：库自己创建 Logger（os.Logger 无上下文传播问题）
 class MyLibrary {
-    private static let logger = Logger(subsystem: "com.eagersoft.youzy.lib", category: "Core")
+    private static let logger = Logger(subsystem: "com.example.app.lib", category: "Core")
 }
 ```
 

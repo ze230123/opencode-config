@@ -38,7 +38,7 @@
 | 2.4 | 常量 lowerCamelCase + 类型命名空间（`App.user`、`Host.api`） | ✅ / ❌ / N/A | |
 | 2.5 | 命名空间用嵌套 enum，避免多模块类型冲突 | ✅ / ❌ / N/A | |
 | 2.6 | 类名/属性名省略冗余前缀（上下文已明确时） | ✅ / ❌ / N/A | |
-| 2.7 | 无拼音混写、无不规范缩写（`ucode`/`youzy`/`tzy` 除外） | ✅ / ❌ / N/A | |
+| 2.7 | 无拼音混写、无不规范缩写 | ✅ / ❌ / N/A | |
 | 2.8 | 非暴露属性/方法加 `private` / `fileprivate` | ✅ / ❌ / N/A | |
 | 2.9 | 图片资源命名：`模块_业务_控件_状态` | ✅ / ❌ / N/A | |
 
@@ -54,7 +54,7 @@
 | 3.2 | ViewController 不包含业务逻辑，业务下沉到 Service/ViewModel | ✅ / ❌ / N/A | |
 | 3.3 | Model/Entity 仅包含数据定义，不包含网络请求逻辑 | ✅ / ❌ / N/A | |
 | 3.4 | Extension 按功能分文件，不堆砌在同一个文件中 | ✅ / ❌ / N/A | |
-| 3.5 | 桥接头文件 `YouZhiYuan-Bridging-Header.h` 按需更新（涉及 ObjC 混编时） | ✅ / ❌ / N/A | |
+| 3.5 | 桥接头文件 `{{项目名}}-Bridging-Header.h` 按需更新（涉及 ObjC 混编时） | ✅ / ❌ / N/A | |
 
 ---
 
@@ -139,7 +139,7 @@
 
 - [ ] 所有 🔴 必须修 问题已修复
 - [ ] 🟡 建议修 问题已修复或注明原因
-- [ ] SwiftLint 检查通过：`swiftlint lint --path YouZhiYuan`
+- [ ] SwiftLint 检查通过：`swiftlint lint --path {{项目主模块}}`
 - [ ] 项目编译无错误
 
 **审查结论：** `通过` / `有条件通过（🟡 遗留已注明）` / `不通过（🔴 未修复）`

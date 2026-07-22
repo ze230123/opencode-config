@@ -11,9 +11,9 @@
 
 | Skill | 必须性 | 调用时机 | 用途 |
 |-------|--------|----------|------|
-| `.opencode/skills/project-standards/SKILL.md` | **必须** | 实施前（仅一次） | 项目结构、注释规约、MARK 分段、SwiftLint 规则、UI 布局规范 |
+| `.opencode/skills/coding-standards/SKILL.md` | **必须** | 实施前（仅一次） | 注释规约、MARK 分段、SwiftLint 规则、UI 布局规范 |
 | `.opencode/skills/naming-conventions/SKILL.md` | **必须** | 实施前（仅一次） | 类/协议/常量命名、命名空间、资源命名 |
-| `.opencode/skills/urouter/SKILL.md` | 按需 | 涉及路由变更时 | 路由注册、跳转规范 |
+| `.opencode/skills/os-logger/SKILL.md` | 按需 | 涉及日志记录时 | os.Logger 使用、subsystem/category 设计 |
 
 > **重要：实施前必须加载 Skill**，确保注释、命名规范落实到每一行代码
 
@@ -27,7 +27,7 @@
 
 **实施前检查清单**（开始写代码前必须确认）：
 
-- [ ] 已加载 project-standards skill
+- [ ] 已加载 coding-standards skill
 - [ ] 已加载 naming-conventions skill
 - [ ] 确认新增类必须加 `///` 文档注释
 - [ ] 确认新增公开方法必须加完整文档注释（参数+返回值）
@@ -66,7 +66,7 @@
 ### 2.2 目录结构
 
 ```
-YouZhiYuan/Module/{{模块名}}/
+{{项目主模块}}/Module/{{模块名}}/
 ├── Model/
 │   └── {{模型名}}Model.swift
 ├── ViewModel/（如适用）
@@ -77,10 +77,12 @@ YouZhiYuan/Module/{{模块名}}/
     └── {{服务名}}Service.swift
 ```
 
+> {{项目主模块}} 替换为目标项目的主 module 名（如 `App`、`Main` 等）
+
 ### 2.3 数据模型
 
 ```swift
-// YouZhiYuan/Module/{{模块名}}/Model/{{模型名}}Model.swift
+// {{项目主模块}}/Module/{{模块名}}/Model/{{模型名}}Model.swift
 struct {{ModelName}} {
     {{属性定义}}
 }
@@ -132,7 +134,7 @@ struct {{ModelName}} {
 
 ### Step 1: {{步骤名称}}
 
-**新建/修改文件**: `YouZhiYuan/Module/{{路径}}`
+**新建/修改文件**: `{{项目主模块}}/Module/{{路径}}`
 
 > {{步骤说明}}
 
@@ -167,7 +169,7 @@ struct {{ModelName}} {
 | # | 验证项 |
 |---|--------|
 | 1 | SwiftLint 检查无新增 warning |
-| 2 | Xcode Build (YouZhiYuan-Develop) 无编译错误 |
+| 2 | Xcode Build ({{项目 scheme}}) 无编译错误 |
 | 3 | 所有新增类/方法/属性已添加 `///` 文档注释 |
 | 4 | 注释与代码逻辑一致，无误导性内容 |
 | 5 | {{其他回归项}} |

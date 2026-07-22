@@ -83,19 +83,19 @@ Plan 必须包含的章节及约束详见 `planner.md`。
 **新功能规划（推荐格式）：**
 
 ```
-帮我规划「一键排除专业」功能：
-- 用户在专业列表页可勾选多个专业
-- 点击排除后从候选列表移除
-- 排除的专业可恢复
-- 需要持久化存储排除状态
+帮我规划「搜索历史」功能：
+- 用户在搜索页可查看最近 20 条搜索记录
+- 支持单条删除和一键清空
+- 点击记录回填到搜索框并触发搜索
+- 需要持久化存储，App 重启后保留
 ```
 
 **其他场景：**
 
 | 场景 | 提示词 |
 |------|--------|
-| 重构规划 | `规划 os-logger 集成重构：替换所有 print/os_log 为 os.Logger，保持现有日志点不遗漏，新增隐私标注` |
-| 带版本号 | `给 v1.45.1 版本规划：志愿筛选增加按院校层次过滤，支持多选，结果实时刷新` |
+| 重构规划 | `规划日志模块重构：替换所有 print/os_log 为 os.Logger，保持现有日志点不遗漏，新增隐私标注` |
+| 带版本号 | `给 v2.1.0 版本规划：设置页增加多语言切换，支持中/英/繁体，实时切换无需重启` |
 | 只调研 | `先调研项目中日志模块的现状，输出 research 文档` |
 | 指定模板 | `用 Swift Feature 模板规划这个功能` |
 | 追加需求 | `在现有 plan 基础上，补充离线缓存的需求：无网络时展示缓存数据，恢复网络后自动同步` |
@@ -170,10 +170,10 @@ Plan 必须包含的章节及约束详见 `planner.md`。
 
 | 场景 | 提示词 |
 |------|--------|
-| 启动批注 | `批注 plans/plan-onekey-major-exclusion-v1.md` |
+| 启动批注 | `批注 plans/plan-search-history-v1.md` |
 | 指定审查方向 | `批注这个 plan，重点看数据模型和并发安全` |
 | 多方向组合 | `批注这个 plan，看架构合理性 + API 兼容性` |
-| 画流程图 | `plan 里专业排除的流程有点绕，画个流程图解释一下` |
+| 画流程图 | `plan 里搜索历史的去重流程有点绕，画个流程图解释一下` |
 | 补充约束 | `批注时注意补充离线场景的约束条件` |
 | 标记暂不实施 | `批注这个 plan，第三方登录部分标记 don't implement yet` |
 | 多轮深入 | `上一轮批注已处理，再审一遍，重点看边缘异常` |
@@ -255,7 +255,7 @@ Plan 必须包含的章节及约束详见 `planner.md`。
 
 | 场景 | 提示词 |
 |------|--------|
-| 启动实施 | `执行 plans/plan-os-logger-integration-v1.md` |
+| 启动实施 | `执行 plans/plan-search-history-v1.md` |
 | 继续实施 | `implement it all, mark completed, don't stop` |
 | 从某步开始 | `从 Step 3 开始执行这个 plan` |
 | 修复打回 | `修复 plans/plan-xxx-v1.md 的 review 打回问题` |
@@ -280,7 +280,7 @@ Plan 必须包含的章节及约束详见 `planner.md`。
    ▼
 运行三板斧
    │  1. 编译：xcodebuild ... quiet build → 无错误
-   │  2. Lint：swiftlint lint --path YouZhiYuan → 无新增 warning
+   │  2. Lint：swiftlint lint --path {{项目主模块}} → 无新增 warning
    │  3. 测试：按实际方案执行 → 通过
    │
    ▼
@@ -311,7 +311,7 @@ Plan 必须包含的章节及约束详见 `planner.md`。
 
 | 场景 | 提示词 |
 |------|--------|
-| 启动 review | `review plans/plan-onekey-major-exclusion-v1.md` |
+| 启动 review | `review plans/plan-search-history-v1.md` |
 | 指定重点 | `review 这个 plan，重点关注数据持久化那步的实现` |
 | 只跑三板斧 | `跑一下编译、lint、测试` |
 | 查看遗留问题 | `review-v1 里有哪些遗留问题还没关？` |
@@ -338,12 +338,12 @@ Plan 必须包含的章节及约束详见 `planner.md`。
 
 | 场景 | 提示词 |
 |------|--------|
-| 查找类定义 | `URouter 类在哪里定义的？` |
-| 搜索引用 | `哪些文件引用了 URouter？` |
-| 了解架构 | `项目的路由是怎么组织的？` |
-| 查找模式 | `找出所有遵循 Routable 协议的类` |
+| 查找类定义 | `UserManager 类在哪里定义的？` |
+| 搜索引用 | `哪些文件引用了 NetworkService？` |
+| 了解架构 | `项目的网络层是怎么组织的？` |
+| 查找模式 | `找出所有遵循 ViewModelType 协议的类` |
 | 定位 bug | `搜索所有 force unwrap 的地方` |
-| 快速确认 | `News 模块下有哪些文件？` |
+| 快速确认 | `Search 模块下有哪些文件？` |
 
 彻底度可通过措辞控制：
 - 快速：`快速找一下 XXX 在哪`
@@ -377,21 +377,21 @@ Plan 必须包含的章节及约束详见 `planner.md`。
 
 ## 九、端到端流程提示词示例
 
-以「一键排除专业」功能为例，展示从调研到签收的完整提示词：
+以「搜索历史」功能为例，展示从调研到签收的完整提示词：
 
 ```
 # Step 1 · 调研
-> 调研一下专业筛选模块的代码现状，输出 research 文档
+> 调研一下搜索模块的代码现状，输出 research 文档
 
 # Step 2 · 规划
-> 帮我规划「一键排除专业」功能：
-> - 用户在专业列表页可勾选多个专业
-> - 点击排除后从候选列表移除
-> - 排除的专业可恢复
-> - 需要持久化存储排除状态
+> 帮我规划「搜索历史」功能：
+> - 用户在搜索页可查看最近 20 条搜索记录
+> - 支持单条删除和一键清空
+> - 点击记录回填到搜索框并触发搜索
+> - 需要持久化存储，App 重启后保留
 
 # Step 3 · 批注（第 1 轮）
-> 批注 plans/plan-onekey-major-exclusion-v1.md
+> 批注 plans/plan-search-history-v1.md
 
 # Step 3 · 批注（决策）
 > 🔴 第3条我不同意，其他 OK，下一轮
@@ -409,5 +409,5 @@ Plan 必须包含的章节及约束详见 `planner.md`。
 > 安排测试并出测试报告
 
 # Step 6 · Review 收尾
-> review plans/plan-onekey-major-exclusion-v1.md
+> review plans/plan-search-history-v1.md
 ```

@@ -1,15 +1,15 @@
 ---
 name: naming-conventions
-description: "优志愿 iOS 命名规范。包含代码命名规则、资源文件命名规则、模块命名空间、协议命名、类命名、常量命名、图片资源命名。USE FOR: 命名检查、新建文件命名、资源命名、类名审查、变量命名、协议命名、图片资源命名。DO NOT USE FOR: 路由命名、功能实现、架构设计、代码风格、UI布局、SwiftLint规则。"
+description: "iOS / Swift 命名规范。包含代码命名规则、资源文件命名规则、模块命名空间、协议命名、类命名、常量命名、图片资源命名。USE FOR: 命名检查、新建文件命名、资源命名、类名审查、变量命名、协议命名、图片资源命名。DO NOT USE FOR: 功能实现、架构设计、代码风格、SwiftLint规则。"
 license: MIT
 metadata:
   author: youzy
   version: "1.0.0"
 ---
 
-# 优志愿 iOS 命名规范
+# iOS / Swift 命名规范
 
-基于项目 Wiki 开发手册和 [raywenderlich/swift-style-guide](https://github.com/raywenderlich/swift-style-guide)，定义优志愿 iOS 项目的完整命名规范。
+基于 [raywenderlich/swift-style-guide](https://github.com/raywenderlich/swift-style-guide) 和 Apple 官方指南，定义 iOS / Swift 项目的通用命名规范。
 
 > SwiftLint 规则见 [coding-standards skill](../coding-standards/SKILL.md) §2.1
 
@@ -20,7 +20,7 @@ metadata:
 | 类型/协议使用 `UpperCamelCase` | 大驼峰，仅含字母数字字符 | 强制 |
 | 其他一切使用 `lowerCamelCase` | 小驼峰，仅含字母数字字符 | 强制 |
 | 禁止拼音与英文混合命名 | 特殊词汇可用拼音全拼，不可缩写 | 强制 |
-| 杜绝不规范缩写 | 公认缩写可用，如 `ucode`/`youzy`/`tzy` | 强制 |
+| 杜绝不规范缩写 | 公认缩写可用，避免自创缩写 | 强制 |
 | 类名/属性名/方法名用最少单词表达准确意思 | 避免冗余前缀 | 强制 |
 
 ```swift
@@ -77,17 +77,18 @@ enum Type {
 }
 
 // 解决方案：嵌套 enum 做命名空间
-enum College {
+enum User {
     enum Type {
         case `private`
         case `public`
     }
 }
 
-enum Major {
-    enum Type {
-        case ben
-        case zhuan
+enum Order {
+    enum Status {
+        case pending
+        case paid
+        case shipped
     }
 }
 ```
@@ -125,14 +126,12 @@ init(value: Int) { ... }
 
 ### 8.2 模块目录命名
 
-模块目录使用英文单词，首字母大写，与路由模块名对应：
+模块目录使用英文单词，首字母大写。具体模块名由项目自行约定，写入 `AGENTS.md`：
 
-| 模块目录 | 路由名称 |
-|----------|----------|
-| Colleges | colleges |
-| Major | majors |
-| TZY | tzy |
-| Video | live |
-| Login | - |
-| Home | - |
-| News | - |
+| 示例目录 | 说明 |
+|----------|------|
+| Home | 首页模块 |
+| Profile | 个人中心模块 |
+| Search | 搜索模块 |
+| Settings | 设置模块 |
+| Login | 登录模块 |

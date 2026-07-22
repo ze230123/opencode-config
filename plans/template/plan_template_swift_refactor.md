@@ -11,9 +11,9 @@
 
 | Skill | 必须性 | 调用时机 | 用途 |
 |-------|--------|----------|------|
-| `.opencode/skills/project-standards/SKILL.md` | **必须** | 实施前（仅一次） | 项目结构、注释规约、MARK 分段、SwiftLint 规则、UI 布局规范 |
+| `.opencode/skills/coding-standards/SKILL.md` | **必须** | 实施前（仅一次） | 注释规约、MARK 分段、SwiftLint 规则、UI 布局规范 |
 | `.opencode/skills/naming-conventions/SKILL.md` | **必须** | 实施前（仅一次） | 类/协议/常量命名、命名空间、资源命名 |
-| `.opencode/skills/urouter/SKILL.md` | 按需 | 涉及路由变更时 | 路由注册、跳转规范 |
+| `.opencode/skills/os-logger/SKILL.md` | 按需 | 涉及日志记录时 | os.Logger 使用、subsystem/category 设计 |
 
 > **重要：实施前必须加载 Skill**，确保注释、命名规范落实到每一行代码
 
@@ -28,7 +28,7 @@
 
 **实施前检查清单**（开始写代码前必须确认）：
 
-- [ ] 已加载 project-standards skill
+- [ ] 已加载 coding-standards skill
 - [ ] 已加载 naming-conventions skill
 - [ ] 确认新增类必须加 `///` 文档注释
 - [ ] 确认新增公开方法必须加完整文档注释（参数+返回值）
@@ -134,7 +134,7 @@ final class {{ClassName}} {
 
 ### Step 1: {{步骤名称}}
 
-**修改/新建文件**: `YouZhiYuan/Module/{{路径}}`
+**修改/新建文件**: `{{项目主模块}}/Module/{{路径}}`
 
 > {{步骤说明：为什么这步在前}}
 
@@ -145,7 +145,7 @@ final class {{ClassName}} {
 
 ### Step 2: {{步骤名称}}
 
-**新建文件**: `YouZhiYuan/Module/{{路径}}`
+**新建文件**: `{{项目主模块}}/Module/{{路径}}`
 
 - {{具体动作1}}
 - {{具体动作2}}
@@ -189,7 +189,7 @@ final class {{ClassName}} {
 | # | 验证项 |
 |---|--------|
 | 1 | SwiftLint 检查无新增 warning |
-| 2 | Xcode Build (YouZhiYuan-Develop) 无编译错误 |
+| 2 | Xcode Build ({{项目 scheme}}) 无编译错误 |
 | 3 | 所有新增类/方法/属性已添加 `///` 文档注释 |
 | 4 | 原有注释未删除或篡改，仅追加纠正注释 |
 | 5 | 注释与代码逻辑一致，无误导性内容 |
