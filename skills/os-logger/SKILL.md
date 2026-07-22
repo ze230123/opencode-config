@@ -13,8 +13,7 @@ metadata:
 
 > 文中 `com.example.app` 为占位符示例，实际使用时替换为目标项目的 reverse-DNS subsystem（如 `com.yourcompany.yourapp`）。
 
-> 项目编码规范禁止使用 `print`（Release 环境也打印），应使用 `os.Logger` 替代。详见 [coding-standards skill](../coding-standards/SKILL.md) §4
-> 命名规范见 [naming-conventions skill](../naming-conventions/SKILL.md)
+> Release 环境下 `print` 仍会输出（存在信息泄露风险），应使用 `os.Logger` 替代。
 
 ## 何时写日志
 

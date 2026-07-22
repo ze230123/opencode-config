@@ -11,9 +11,6 @@ metadata:
 
 面向 Swift / iOS 项目的编码、注释、布局等通用规范。基于社区常见实践（raywenderlich/swift-style-guide、Apple 官方指南）整理。
 
-> 命名规范见 [naming-conventions skill](../naming-conventions/SKILL.md)
-> 项目结构、依赖、构建命令等上下文由各项目根目录 `AGENTS.md` 维护
-
 ## 1. 注释规约
 
 > **重要：计划实施阶段，所有新增/修改代码必须添加注释，Review 时作为 P0 检查项**
@@ -170,8 +167,6 @@ enum College {
 
 ### 2.3 MARK 分段
 
-> 初始化方法命名、命名空间相关规范见 [naming-conventions skill](../naming-conventions/SKILL.md) §7、§6
-
 类文件按以下顺序使用 `// MARK:` 分段：
 
 | 顺序 | MARK | 说明 |
@@ -289,21 +284,9 @@ extension ViewController {
 | `kAdaptedWith(_:)` | 宽度适配 |
 | `SCREEN_RATIO_CEIL(a:)` | 取整适配 |
 
-## 6. 项目专有控件与扩展
+## 6. Review 检查标准
 
-> 每个项目自行维护常用控件、工具与扩展方法清单，写入项目根目录 `AGENTS.md`，不在本通用规范内列举。
-
-参考维度：
-
-| 类别 | 维护要点 |
-|------|---------|
-| Widget 控件 | 控件名、用途、所属模块 |
-| Utils 工具 | 工具名、职责、是否含丢单/支付等关键逻辑 |
-| Extension | 扩展的类型、用途（如 `String+Verify`、`UIColor+Extension`） |
-
-## 7. Review 检查标准
-
-### 8.1 注释检查
+### 6.1 注释检查
 
 | 级别 | 问题 | 处理方式 |
 |------|------|----------|
@@ -314,7 +297,7 @@ extension ViewController {
 | P1 | 复杂逻辑无分段注释 | 建议修复 |
 | P2 | 注释格式不规范（无空格、英文半吊子） | 可遗留 |
 
-### 8.2 Review 流程
+### 6.2 Review 流程
 
 1. **批注阶段**：发现缺少注释直接标注 P0 要求补充
 2. **实施阶段**：写完代码先自查注释完整性

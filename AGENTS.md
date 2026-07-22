@@ -1,0 +1,57 @@
+# AGENTS.md
+
+本仓库是团队共享的 OpenCode 配置仓库，面向 Swift / iOS 项目。自身**不含 Swift 代码、构建系统或测试套件**——内容是 Markdown 文档 + 一个 bash 安装脚本，通过 `init.sh` 分发到目标项目。
+
+## 仓库性质
+
+- 不是应用项目：没有 `Package.swift` / `package.json` / 测试 / lint 配置。不要找构建或测试命令。
+- 分发机制：`init.sh` 把本仓库内容复制到目标项目的 `.opencode/`、`plans/template/`、`reviews/template/`，并改写目标项目的 `opencode.json`。
+- 验证改动：本地跑 `bash init.sh /tmp/test-target` 检查产物。没有自动化测试。
+
+## init.sh 分发契约
+
+修改本仓库时必须遵守——这是判断“改了某文件后用户会不会拿到”的唯一依据：
+
+| 源 | 目标 | 覆盖策略 |
+|----|------|---------|
+| `workflow.md` | `.opencode/workflow.md` | 总是覆盖 |
+| `agents/*.md` | `.opencode/agents/*.md` | 总是覆盖；目标中源已删除的旧文件会被清理 |
+| `agents-guide.md` | `.opencode/agents-guide.md` | 总是覆盖 |
+| `skills/<name>/SKILL.md` | `.opencode/skills/<name>/SKILL.md` | 总是覆盖；源已删除的目录会被清理 |
+| `plans/template/*.md` | `plans/template/*.md` | 总是覆盖；源已删除的旧模板会被清理 |
+| `reviews/template/*.md` | `reviews/template/*.md` | 同上 |
+| `PROFILE.md` | 目标项目根 | **仅当不存在时创建，永不覆盖** |
+| `opencode.json` | 目标项目根 | 合并：仅追加缺失的 instructions 项与 xcode MCP，不删除任何内容 |
+
+非显而易见的点：
+
+- **Skill 每个目录只分发 `SKILL.md` 一个文件**——`init.sh` 硬编码只 copy `SKILL.md`。在 skill 目录里加其他文件不会分发到目标项目。
+- **改 skill/agent 名 = 删旧建新**：`init.sh` 会自动清理目标里源已不存在的旧文件，目标项目内对旧文件的本地修改会丢失。
+- 远程安装（curl）也走同一个 `init.sh`（临时克隆后执行），逻辑一致。
+
+## 目录职责
+
+| 路径 | 角色 | 是否分发 |
+|------|------|---------|
+| `agents/` | 子代理定义（planner / annotater / coder / reviewer） | 是 |
+| `skills/` | Skill 定义，每目录一个 `SKILL.md` | 是 |
+| `plans/template/` | 计划模板（Swift Feature / Swift Refactor） | 是 |
+| `reviews/template/` | Review 模板（功能收尾 / 代码审查） | 是 |
+| `workflow.md` | 工作流约束，经 `opencode.json` instructions 注入所有 agent | 是 |
+| `agents-guide.md` | Agent 使用说明 | 是 |
+| `dev-workflow.md` | 方法论文档（ASCII 流程图、方法论详解） | **否，仅本仓库参考** |
+| `init.sh` | 安装脚本 | 自身 |
+| `PROFILE.example.md` | PROFILE 示例 | 否 |
+
+## 修改约定
+
+- **不要“纠正” `annotater` 拼写**——这是刻意命名（见 git log 的 rename 记录），agent 文件、触发规则、文档全部引用此名。改了会全链路断裂。
+- **agent frontmatter**：`description`（含 `USE FOR` / `DO NOT USE FOR`）、`mode: subagent`、可选 `permission`（如 annotater `bash: deny`）。
+- **skill frontmatter**：`name`、`description`（含 `USE FOR` / `DO NOT USE FOR`）、`license`、`metadata.author/version`。
+- 内容用中文，专有名词保持英文——与现有文档一致。
+- 修改 agent / workflow 时，必须保持 **plan → annotate → code → review** 的阶段分离与 plan 状态机（`规划中 → 实施中 → review 中 → review 打回 → 已完成`）一致。详见 `workflow.md`、`dev-workflow.md`。
+- 本仓库的 `AGENTS.md` 描述仓库自身；目标项目里的 `AGENTS.md` 由 `opencode /init` 生成、描述该项目，两者无关，不要在本仓库替目标项目写项目级上下文。
+
+## 提交约定
+
+提交信息用 conventional 前缀（`feat:` / `fix:` / `refactor:` / `docs:` / `refine:`），正文可中英混合，参考近期 git log。

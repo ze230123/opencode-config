@@ -11,9 +11,6 @@ metadata:
 
 URouter 是基于 `Routable` 协议 + ObjC Runtime 自动注册的 Swift 路由框架，实现页面解耦与权限拦截。通过 SPM 引入，版本以各项目 `Package.swift` 为准。
 
-> 本规范为框架通用用法。各项目的 scheme/host、Port 扩展、拦截器清单、常用参数 key 清单写入项目根目录 `AGENTS.md`，不在本规范内列举（与 [coding-standards](../coding-standards/SKILL.md) §6、[naming-conventions](../naming-conventions/SKILL.md) §8.2 约定一致）。
-> 日志使用 `os.Logger`，见 [os-logger skill](../os-logger/SKILL.md)；命名见 [naming-conventions skill](../naming-conventions/SKILL.md)。
-
 ## 1. 路由 URL 格式
 
 > **`{scheme}://{host}:{port}/{模块名称}/{页面属性}?{参数}`**
@@ -32,7 +29,7 @@ query:  collegeId=123   // 携带参数（可选，可有可无）
 
 `scheme` / `host` 在 App 启动时通过 `Router.initialize(...)` 传入，框架用它们校验路由 URL 是否合规。
 
-> 各项目的 `scheme`、`host` 取值表写入项目 `AGENTS.md`。框架 `initialize` 的 `host` 参数默认值为 `eagersoft.com`（历史遗留），新项目应显式传入自己的 `host`，不要依赖默认值。
+> 框架 `initialize` 的 `host` 参数默认值为 `eagersoft.com`（历史遗留），新项目应显式传入自己的 `host`，不要依赖默认值。
 
 ### 1.2 port（权限控制）
 
@@ -44,7 +41,7 @@ query:  collegeId=123   // 携带参数（可选，可有可无）
 | `.login` | 300 | 须登录 |
 | `.score` | 400 | 需成绩数据 |
 
-> 其余业务 Port（如 VIP、艺考分数、单招分数等）由各项目扩展 `Router.Port`，扩展方式见 §6，完整 Port 语义表写入项目 `AGENTS.md`。
+> 其余业务 Port（如 VIP、艺考分数、单招分数等）由各项目扩展 `Router.Port`，扩展方式见 §6。
 
 ### 1.3 Path 命名规范
 
@@ -233,8 +230,6 @@ static func creat(with parameters: [String: String]?) -> UIViewController? {
 }
 ```
 
-> 包装用的自定义导航控制器类名写入项目 `AGENTS.md`。
-
 ## 5. 拦截器链
 
 拦截器在路由跳转前按顺序执行，可拦截请求并重定向到其他页面。框架自动在最前面追加 `SchemeInterceptor` 做 scheme 校验，项目只需注册业务拦截器。
@@ -249,7 +244,7 @@ let interceptors: [UInterceptor] = [
 Router.initialize(className: AppDelegate.self, scheme: "myapp", host: "example.com", interceptors: interceptors)
 ```
 
-> 各项目的完整拦截器清单与顺序写入项目 `AGENTS.md`。登录类拦截器通常在最前，以便后续拦截器读取用户状态。
+> 登录类拦截器通常注册在最前，以便后续拦截器读取用户状态。
 
 ### 5.2 拦截器协议（框架内置）
 
@@ -303,7 +298,7 @@ extension Router.Port {
 }
 ```
 
-> 扩展 Port 的语义表（常量名、值、含义）写入项目 `AGENTS.md`。Port 值需全局唯一，避免冲突。
+> Port 值需全局唯一，避免冲突。
 
 ## 7. 参数传递规范
 
@@ -313,8 +308,6 @@ extension Router.Port {
 |-----|------|
 | `Router.Key.url` | Web 页面 URL |
 | `Router.Key.routerUrl` | 拦截后回跳的原路由 URL |
-
-> 其余业务参数 key（如内容 ID、来源追踪、子页面索引等）清单写入项目 `AGENTS.md`。
 
 ### 7.2 参数传递规范
 
@@ -326,7 +319,7 @@ extension Router.Port {
 | 复杂参数用 `Parameter` 结构体 + Codable 序列化 | 保持类型安全 | 推荐 |
 | `fromSource` 参数统一传递 | 便于来源追踪 | 推荐 |
 
-> 参数辅助方法（如 `Dictionary.asURL()`、`asMiniParameters()` 等扩展）由各项目自行提供并记录于 `AGENTS.md`，非框架内置 API。
+> 参数辅助方法（如 `Dictionary.asURL()`、`asMiniParameters()` 等扩展）由各项目自行提供，非框架内置 API。
 
 ## 8. 自动注册机制
 

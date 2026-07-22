@@ -11,8 +11,6 @@ metadata:
 
 基于 [raywenderlich/swift-style-guide](https://github.com/raywenderlich/swift-style-guide) 和 Apple 官方指南，定义 iOS / Swift 项目的通用命名规范。
 
-> SwiftLint 规则见 [coding-standards skill](../coding-standards/SKILL.md) §2.1
-
 ## 1. 基本原则
 
 | 规则 | 说明 | 级别 |
@@ -126,7 +124,7 @@ init(value: Int) { ... }
 
 ### 8.2 模块目录命名
 
-模块目录使用英文单词，首字母大写。具体模块名由项目自行约定，写入 `AGENTS.md`：
+模块目录使用英文单词，首字母大写。具体模块名由项目自行约定。常见示例：
 
 | 示例目录 | 说明 |
 |----------|------|
