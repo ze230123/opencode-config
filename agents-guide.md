@@ -25,12 +25,14 @@
 
 | Agent | 类型 | 模型 | 权限 | 核心职责 |
 |-------|------|------|------|---------|
-| **planner** | subagent | glm-5.1 | 读写+执行 | 调研代码库，输出开发计划 |
-| **annotater** | subagent | glm-5.1 | 编辑+禁止 bash | 批注审查计划，推动完善 |
-| **coder** | subagent | glm-5.1 | 读写+执行 | 按 plan 逐项实施代码 |
-| **reviewer** | subagent | glm-5.1 | 读写+执行 | 逐项验收，创建 review 文档 |
-| **explore** | 内置 | — | 只读 | 快速搜索代码库 |
-| **general** | 内置 | — | 读写+执行 | 通用多步骤任务 |
+| **planner** | subagent | 继承 primary | 读写+执行 | 调研代码库，输出开发计划 |
+| **annotater** | subagent | 继承 primary | 编辑+禁止 bash | 批注审查计划，推动完善 |
+| **coder** | subagent | 继承 primary | 读写+执行 | 按 plan 逐项实施代码 |
+| **reviewer** | subagent | 继承 primary | 读写+执行 | 逐项验收，创建 review 文档 |
+| **explore** | 内置 | 继承 primary | 只读 | 快速搜索代码库 |
+| **general** | 内置 | 继承 primary | 读写+执行 | 通用多步骤任务 |
+
+> 子代理均不在 frontmatter 指定 `model`，继承调用它的 primary agent 模型（opencode 默认行为）。若需固定模型，在 agent 文件加 `model: <provider/model-id>`。
 
 ### 配置层级
 
