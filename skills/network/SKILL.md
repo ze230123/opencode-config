@@ -1,6 +1,6 @@
 ---
 name: network
-description: "iOS 网络层架构与使用规范（通用版）。基于 Alamofire + RxSwift 的三层网络架构，涵盖门面模式、ApiType 协议化接口定义、统一响应/错误模型、Observable 异步范式、缓存策略、拦截器/限流/日志、多环境配置、文件组织约定。USE FOR: 新增网络接口、定义 API、封装请求、缓存配置、拦截器开发、错误处理、网络层重构、多环境配置。DO NOT USE FOR: 路由规范、UI 布局、命名检查、业务逻辑实现、数据库设计。"
+description: "iOS 网络层架构与使用规范（基于 Alamofire + RxSwift + UServer）。涵盖门面模式、ApiType 协议化接口定义、统一响应/错误模型、Observable 异步范式、缓存策略、拦截器/限流/日志、多环境配置、文件组织约定。USE FOR: 新增网络接口、定义 API、封装请求、缓存配置、拦截器开发、错误处理、网络层重构、多环境配置。DO NOT USE FOR: 路由规范、UI 布局、命名检查、业务逻辑实现、数据库设计。"
 license: MIT
 metadata:
   author: youzy
@@ -13,31 +13,9 @@ metadata:
 
 > 文中 `BaseURL`、`签名算法`、`错误码`、`业务 Token` 等为占位符，实际使用时替换为目标项目的具体值。
 
-## 1. 三层架构
+## 1. 架构约定
 
-```
-┌─ 底层网络库 ──────────────┐
-│  Alamofire（HTTP/上传/下载） │   不直接使用，由封装层隔离
-└────────────┬──────────────┘
-             │
-┌─ 自研封装层 ──────────────┐
-│  Server 门面 + Strategy 缓存 │   对外唯一入口，组合 Session/Cache/Validator/Logger
-│  + ApiType 协议 + 响应模型   │
-└────────────┬──────────────┘
-             │
-┌─ 项目适配层 ──────────────┐
-│  RequestAdapter 签名拦截器   │   项目特定：签名/公共 header/限流/日志/全局错误
-│  + Verifier 限流 + Logger   │
-└───────────────────────────┘
-```
-
-| 层 | 职责 | 可替换性 |
-|----|------|---------|
-| 底层网络库 | HTTP 协议、序列化、上传下载 | 封装层隔离，可换 URLSession/其他 |
-| 自研封装层 | 门面、协议、响应模型、缓存策略、Rx 桥接 | 核心稳定，跨项目复用 |
-| 项目适配层 | 签名、限流、日志、全局错误、环境配置 | 项目特定，随项目定制 |
-
-**原则**：业务层只接触「自研封装层 + 项目适配层」，禁止直接调用 Alamofire；每层职责单一，可独立替换。
+业务层只接触 `App.uServer`（封装层）+ 项目适配层（拦截器/限流/日志），**禁止直接调用 Alamofire**。封装层的门面、协议、响应/错误模型、缓存策略由框架提供；使用方只写：接口声明（`Api: ApiType`）、项目适配层、订阅调用。
 
 ## 2. 门面模式（Server）
 
@@ -47,31 +25,16 @@ metadata:
 
 ```swift
 public struct Server {
-    public typealias CatchError = ((NTError) throws -> Void)    // throws 闭包，非 ((NTError) -> Void)
+    public typealias CatchError = ((NTError) throws -> Void)   // throws 闭包
 
-    public let cache: RxCache = RxCache()          // 唯一对外存储属性（public let）
-    private let validator: RequestVerifiable        // private，非可选，必填
-    private let catchError: CatchError?            // private，throws 闭包
-    private let session: Session                   // private
-
-    public func upload(api: ApiType) -> Observable<String> { ... }   // 取 URL 版，仅 api 参数
-
-    public init(validator: RequestVerifiable,                     // 必填，无默认值
-                interceptor: RequestInterceptor?,                  // 非 Server 存储属性，注入 Session
-                logger: EventMonitor = Logger(),                    // 默认框架内置 Logger()，非 nil
-                catchError: CatchError? = nil) {
-        self.validator = validator
-        self.catchError = catchError
-        session = Session(interceptor: interceptor, eventMonitors: [logger])   // interceptor/logger 进 Session
-    }
+    public init(validator: RequestVerifiable,          // 必填，无默认值
+                interceptor: RequestInterceptor?,       // 注入 Session，非 Server 存储属性
+                logger: EventMonitor = Logger(),        // 默认框架内置 Logger()
+                catchError: CatchError? = nil)         // 全局错误处理
 }
 ```
 
-> **关键厘清**：
-> - `cache` 是唯一对外存储属性（`public let`）；`validator`/`catchError`/`session` 均为 `private`。
-> - `interceptor`/`logger` 是 `init` 参数，注入 `Session(interceptor:logger:)`，**非 Server 属性**。
-> - `catchError` 是 `throws` 闭包（`typealias CatchError = ((NTError) throws -> Void)`）。
-> - `validator` 必填无默认值；`logger` 默认框架内置 `Logger()`。
+> **关键厘清**：`interceptor`/`logger` 是 `init` 参数，注入 `Session(interceptor:logger:)`，**非 Server 存储属性**。`cache` 为唯一对外 `public let` 属性，`validator`/`catchError`/`session` 均 `private`。
 
 ### 2.2 核心方法
 
@@ -145,9 +108,9 @@ public enum UTask {
 // MARK: - Api
 extension News {
     enum Api: ApiType {
-        case newsList(index: Int, items: Int)        // 列表（带参）
-        case newsDetail(id: String)                  // 详情
-        case publish                                 // 发布（无参）
+        case list(index: Int, items: Int)        // 列表（带参）
+        case detail(id: String)                  // 详情
+        case publish                             // 发布（无参）
 
         var baseURL: URL { URL(string: Host.base)! }
         var headers: HTTPHeaders? { nil }            // 业务专属 header，公共 header 由拦截器加
@@ -155,27 +118,27 @@ extension News {
 
         var path: String {
             switch self {
-            case .newsList:   return "/news/list"
-            case .newsDetail:  return "/news/detail"
-            case .publish:      return "/news/publish"
+            case .list:   return "/news/list"
+            case .detail:  return "/news/detail"
+            case .publish:  return "/news/publish"
             }
         }
 
         var method: HTTPMethod {
             switch self {
-            case .newsList, .newsDetail: return .get
-            case .publish:               return .post
+            case .list, .detail: return .get
+            case .publish:       return .post
             }
         }
 
         var task: UTask {
             switch self {
-            case .newsList(let index, let items):
+            case .list(let index, let items):
                 return .requestParameters(parameters: ["index": index, "items": items],
-                                          encoder: URLEncodedFormParameterEncoder.queryString)
-            case .newsDetail(let id):
+                                           encoder: URLEncodedFormParameterEncoder.queryString)
+            case .detail(let id):
                 return .requestParameters(parameters: ["id": id],
-                                          encoder: URLEncodedFormParameterEncoder.queryString)
+                                           encoder: URLEncodedFormParameterEncoder.queryString)
             case .publish:
                 return .requestPlan
             }
@@ -199,42 +162,28 @@ extension News {
 
 ### 4.1 顶级响应
 
-```swift
-public struct HttpResult<Element: Codable>: Codable {
-    public var message: String = ""
-    public var result: Element?
-    public var code: String = ""        // String，非 Int；var 非 let；默认 ""
-    public var isSuccess: Bool = false   // 存储属性，后端返回，非计算属性
+框架统一顶级响应 `HttpResult<Element>`（封装层在 `responseDecodable` 内解码，业务层不直接构造）。字段分工：
 
-    init(message: String, result: Element?, code: String, isSuccess: Bool) { ... }   // internal，业务层只解码不构造
-}
+| 字段 | 类型 | 处理方 |
+|------|------|--------|
+| `result` | `Element?` | **业务层只读此泛型** |
+| `code` | `String`（非 Int） | 封装层 |
+| `message` | `String` | 封装层 |
+| `isSuccess` | `Bool`（后端返回的存储字段，非计算属性） | 封装层 |
 
-public struct HttpNoneResult: Codable {           // 无 result 字段的响应
-    var message: String = ""
-    var code: String = ""               // String
-    var isSuccess: Bool = false          // 存储属性，后端返回
-}
-```
-
-> `isSuccess` 是后端返回的存储字段（封装层在 `responseDecodable` 内依 `httpResult.isSuccess` 抛 `NTError.server(statusCode: httpResult.code, message: httpResult.message)`），**不是** `code == 200` 本地计算。**业务层只关心 `result` 泛型**，`message/code/isSuccess` 由封装层统一处理。
+> `isSuccess` 是后端返回的存储字段（封装层依 `httpResult.isSuccess` 抛 `NTError.server(statusCode: httpResult.code, message: httpResult.message)`），**不是** `code == 200` 本地计算。业务层只解 `result`，失败已在封装层前置抛错。
+>
+> 无 `result` 字段的响应，封装层用 `HttpNoneResult` 解码，业务层以 `VoidResult.self` 占位（见 §4.2）。
 
 ### 4.2 空响应占位
 
-后端返回无 `result` 字段时，用 `VoidResult` 占位避免 `nil` 解码失败：
+后端返回无 `result` 字段时，用 `VoidResult.self` 占位避免 `nil` 解码失败：
 
 ```swift
-public protocol VoidDataType {           // 无 Codable 约束
-    static func emptyValue() -> Self
-}
-
-public struct VoidResult: Codable { public init() {} }
-
-extension VoidResult: VoidDataType {
-    public static func emptyValue() -> VoidResult { VoidResult() }
-}
+server.request(api: .publish, type: VoidResult.self)
 ```
 
-请求时用 `VoidResult.self`：`server.request(api: .publish, type: VoidResult.self)`。
+> `VoidResult` 是框架内置空 Codable 结构体（实现 `VoidDataType.emptyValue()` 供缓存空值回填），业务层只取类型不构造。
 
 ### 4.3 分页列表模型
 
@@ -245,21 +194,10 @@ public struct List<Element: Codable>: Codable {
     public init(items: [Element], totalCount: Int) { ... }
 }
 
-extension List: Collection {
-    public var count: Int { items.count }
-    public var isEmpty: Bool { items.isEmpty }
-    public var startIndex: Int { 0 }                 // 非 items.startIndex
-    public var endIndex: Int { items.count }         // 非 items.endIndex
-}
-
-extension List: MutableCollection {                  // 漏则 subscript 缺 set
-    public subscript(position: Int) -> Element {
-        get { items[position] }
-        set { items[position] = newValue }            // set 不可缺
-    }
-    public func index(after i: Int) -> Int {
-        return i + 1 <= endIndex ? i + 1 : endIndex  // 非 items.index(after:)
-    }
+extension List: Collection, MutableCollection {
+    // startIndex/endIndex 用 0..<items.count；subscript 必须含 get+set
+    // index(after:) 用 i+1，非 items.index(after:)
+    // 漏则 subscript 只读、for-in 走系统默认实现
 }
 ```
 
@@ -294,63 +232,14 @@ public enum NTError: Error {
 }
 ```
 
-### 5.2 本地化描述
-
-```swift
-extension NTError: LocalizedError {
-    public var errorDescription: String? {
-        switch self {
-        case .noCache:                       return "未找到缓存"
-        case .resultEmpty:                   return "服务器返回为空"
-        case .overload:                      return "请求过于频繁"
-        case .timeout:                       return "连接超时"
-        case .noNetwork:                     return "世界最遥远的距离是你我断联，请检查网络！"
-        case .httpOther(let statusCode, let message):
-            return "http status code: \(statusCode), \(message)"
-        case let .server(_, message):        return message
-        case .serializationFailed(let error): return "序列化错误 \(error)"
-        case .unknown(let error):           return error.localizedDescription
-        case .custom(let message):          return message
-        }
-    }
-}
-```
-
-> 以上文案逐字保留自 UServer 源码（含口语化"世界最遥远的距离是你我断联"），定位为 UServer 使用规范，不改成通用文案。
-
-### 5.3 错误统一映射
-
-```swift
-public class ApiExceptionHandler {              // class，非 enum
-    static func mapNTError(_ error: Error) -> NTError {   // static，无 public（internal）
-        do {
-            return try error.mapNTError()       // 先尝试实例方法（NTError 直传）
-        } catch URLError.timedOut {
-            return NTError.timeout
-        } catch URLError.notConnectedToInternet {    // 非 notConnectedToNetwork
-            return NTError.noNetwork
-        } catch AFError.responseValidationFailed(reason: .unacceptableStatusCode(code: let code)) {
-            let msg = HTTPURLResponse.localizedString(forStatusCode: code)
-            return NTError.httpOther(statusCode: code, message: msg)
-        } catch AFError.sessionTaskFailed(let error) {
-            return mapNTError(error)            // 递归
-        } catch {
-            return NTError.unknown(error)
-        }
-    }
-}
-```
-
-> **可见性**：`ApiExceptionHandler.mapNTError` 为 `internal`，业务层**不直接调用**——`Observer.on` 与 `uSubscribe` 内部自动调用，业务层只接收 `NTError`。
-
-### 5.4 错误处理规范
+### 5.2 错误处理规范
 
 | 规则 | 说明 | 级别 |
 |------|------|------|
 | 单一 `NTError` 枚举覆盖所有错误 | 上层只判一种类型 | 强制 |
-| 实现 `LocalizedError` | 统一中文描述，UI 直接展示 | 强制 |
-| `URLError/AFError` → `NTError` 统一映射 | `ApiExceptionHandler.mapNTError` 收口（internal，框架内部 Observer/uSubscribe 自动调） | 强制 |
-| 业务失败（`isSuccess == false`）前置抛错 | 在 `responseDecodable` 内依 `httpResult.isSuccess` 抛 `NTError.server(statusCode:message:)` | 强制 |
+| `NTError` 实现 `LocalizedError` | 用 `error.localizedDescription` 取中文描述，UI 直接展示 | 强制 |
+| 系统错误自动映射为 `NTError` | `URLError`/`AFError` 由框架内部映射，业务层只处理 `NTError` | 强制 |
+| 业务失败（`isSuccess == false`）前置抛错 | 封装层在 `responseDecodable` 内依后端 `isSuccess` 抛 `NTError.server(statusCode:message:)` | 强制 |
 | 全局错误用 `catchError` 闭包注入 | 不阻断 Rx 链，见 §6.3 | 强制 |
 | UI 提示用 `error.localizedDescription` | 不暴露原始 Error | 推荐 |
 
@@ -361,7 +250,7 @@ public class ApiExceptionHandler {              // class，非 enum
 ### 6.1 请求返回 Observable
 
 ```swift
-server.request(api: News.Api.newsList(index: 1, items: 20), type: List<NewsItem>.self)
+server.request(api: News.Api.list(index: 1, items: 20), type: List<NewsItem>.self)
 // 返回 Observable<List<NewsItem>>，业务层只拿 Element
 ```
 
@@ -371,7 +260,7 @@ server.request(api: News.Api.newsList(index: 1, items: 20), type: List<NewsItem>
 
 ```swift
 server
-    .request(api: News.Api.newsDetail(id: id), type: NewsDetail.self)
+    .request(api: News.Api.detail(id: id), type: NewsDetail.self)
     .uSubscribe(onSuccess: { detail in
         self.updateUI(with: detail)
     }, onFailure: { error in
@@ -420,7 +309,7 @@ extension News {
     struct Server {
         static func newsList(index: Int, items: Int, disposeBag: DisposeBag, observer: Observer<List<NewsItem>>) {
             App.uServer
-                .request(api: Api.newsList(index: index, items: items), type: List<NewsItem>.self)
+                .request(api: Api.list(index: index, items: items), type: List<NewsItem>.self)
                 .subscribe(observer)
                 .disposed(by: disposeBag)
         }
@@ -430,20 +319,17 @@ extension News {
 
 ### 6.3 全局错误注入
 
+全局错误通过 `Server` init 的 `catchError` 闭包注入（见 §2.3），如 Token 过期跳登录、统一上报。不阻断 Rx 链，业务层在 `onFailure` 收 `NTError`。
+
 ```swift
-// Server 内部 toObservable：strategy.execute 是四策略分发入口，负责限流判断 + 缓存读写 + .map{$0.result} 剥离 CacheResult
-func toObservable<T: Codable>(_ observable: Observable<CacheResult<T>>, strategy: BaseStrategy) -> Observable<T> {
-    return strategy.execute(cache, validator: validator, observable: observable)
-        .observe(on: ConcurrentDispatchQueueScheduler(qos: .default))   // .default 非 .utility
-        .do(onError: { try catchError?(try $0.mapNTError()) })           // 实例方法 mapNTError()，双重 try
-}
+// App.uServer 构造时注入（见 §2.3）
+Server(validator: RequestVerifier.default,
+       interceptor: RequestAdapter(),
+       logger: NetworkLogger(),
+       catchError: ExceptionHandler.catchError)   // 全局错误收口
 ```
 
-> **缓存执行链路**：`strategy.execute(cache, validator:validator, observable:observable)` 是四策略（`NoCacheStrategy`/`CacheAndRemoteDistinctStrategy`/`FirstCacheStrategy`/`FirstRequestStrategy`）分发入口，各自实现限流判断 + 缓存读写 + `.map { $0.result }` 剥离 `CacheResult`，返回 `Observable<T>`。
-
-**两个 `mapNTError` 必须厘清**：
-1. **`Error` 实例方法** `mapNTError() throws -> NTError`：`guard let error = asNTError else { throw self }; return error`。`toObservable` 用的是**这个**（`try $0.mapNTError()`，双重 try）——先尝试把 `Error` 转回 `NTError`，转换失败则 `throw self` 由外层 `catchError?` 接住。
-2. **`ApiExceptionHandler` 静态方法** `static func mapNTError(_ error: Error) -> NTError`（internal 非 public）：do-catch 把 `URLError`/`AFError` 系统错误映射成 `NTError`。`Observer.on`/`uSubscribe` 内部用**这个**（见 §5.3）。
+> `URLError`/`AFError` 等系统错误由框架内部自动映射为 `NTError`，业务层只处理 `NTError` 一种类型。
 
 ### 6.4 Rx 组合操作（推荐用法）
 
@@ -472,11 +358,11 @@ Observable.zip(version, tabbar)
 | 规则 | 说明 | 级别 |
 |------|------|------|
 | 全 `Observable<T>` 驱动 | 禁止混用闭包回调/async-await（上传例外） | 强制 |
-| 主线程回调统一收口 | `uSubscribe` 用 `observe(on: MainScheduler.asyncInstance)`；`Observer.on` 用 `DispatchQueue.main.async` 包裹；两者内部均调 `ApiExceptionHandler.mapNTError` | 强制 |
+| 主线程回调统一收口 | `uSubscribe`/`Observer` 订阅回调已在主线程，UI 直接操作 | 强制 |
 | 生命周期用 `DisposeBag` | VC/BaseController 持有，随生命周期释放 | 强制 |
 | fire-and-forget 用 `_ = ` 丢弃订阅 | 埋点/日志上传，不持引用 | 推荐 |
-| 全局错误用 `.do(onError:)` 注入 | `toObservable` 内 `.do(onError:)` 调实例 `mapNTError()` 后注入 `catchError` | 强制 |
-| 错误透传统一 `mapNTError` | 订阅前转换 | 强制 |
+| 全局错误用 `catchError` 闭包注入 | Server init 注入，不阻断 Rx 链，见 §6.3 | 强制 |
+| 业务层只处理 `NTError` | 系统错误已由框架映射，`onFailure` 收 `NTError` | 强制 |
 
 ## 7. 缓存策略
 
@@ -567,7 +453,7 @@ extension Expiry {
 
 ```swift
 // 主动失效缓存
-App.uServer.removeCache(for: News.Api.newsList(index: 1, items: 20))
+App.uServer.removeCache(for: News.Api.list(index: 1, items: 20))
 ```
 
 ## 8. 拦截器 / 限流 / 日志
@@ -651,7 +537,7 @@ public final class NetworkLogger: EventMonitor {   // 项目自定义版，非�
 | 超时在 `adapt` 内统一设置 | `timeoutInterval` | 强制 |
 | 限流用 `RequestVerifiable` + 持久化记录 | 框架协议仅 `invalid/save`，档位由项目实现 | 推荐 |
 | 日志走 `EventMonitor` | 框架默认 `Logger()`，项目可换 os.Logger 分级 + 隐私脱敏 | 强制 |
-| 全局错误用 `catchError` 闭包 | Token 过期跳登录等，见 §5.4 | 强制 |
+| 全局错误用 `catchError` 闭包 | Token 过期跳登录等，见 §5.2 | 强制 |
 
 ## 9. 配置与多环境
 
@@ -748,7 +634,7 @@ extension News {
                                onSuccess: @escaping (NewsDetail) -> Void,
                                onFailure: @escaping (NTError) -> Void) {
             App.uServer
-                .request(api: Api.newsDetail(id: id), type: NewsDetail.self)
+                .request(api: Api.detail(id: id), type: NewsDetail.self)
                 .uSubscribe(onSuccess: onSuccess, onFailure: onFailure)
                 .disposed(by: disposeBag)
         }
@@ -757,14 +643,14 @@ extension News {
         static func newsList(index: Int, items: Int, disposeBag: DisposeBag,
                              observer: Observer<List<NewsItem>>) {
             App.uServer
-                .request(api: Api.newsList(index: index, items: items), type: List<NewsItem>.self)
+                .request(api: Api.list(index: index, items: items), type: List<NewsItem>.self)
                 .subscribe(observer)
                 .disposed(by: disposeBag)
         }
 
         // 返回 Observable（供链式组合）
         static func newsListObservable(index: Int, items: Int) -> Observable<List<NewsItem>> {
-            App.uServer.request(api: Api.newsList(index: index, items: items),
+            App.uServer.request(api: Api.list(index: index, items: items),
                                 type: List<NewsItem>.self)
         }
     }
@@ -795,58 +681,7 @@ typealias NTError = UServer.NTError
 
 ## 11. 完整示例
 
-### 11.1 新增一个带缓存的列表接口
-
-**Api 定义** (`News+Api.swift`)：
-```swift
-extension News {
-    enum Api: ApiType {
-        case newsList(index: Int, items: Int)
-
-        var baseURL: URL { Host.api }
-        var headers: HTTPHeaders? { nil }
-        var configuration: CacheConfiguration {
-            .init(strategy: .cacheAndRequest, expiry: .time(.hour(1)), module: CacheVersion.news)
-        }
-        var path: String { "/news/list" }
-        var method: HTTPMethod { .get }
-        var task: UTask {
-            .requestParameters(parameters: ["index": index, "items": items],
-                               encoder: URLEncodedFormParameterEncoder.queryString)
-        }
-    }
-}
-```
-
-**Server 方法** (`News+Server.swift`)：
-```swift
-extension News {
-    struct Server {
-        static func newsList(index: Int, items: Int, disposeBag: DisposeBag,
-                             onSuccess: @escaping (List<NewsItem>) -> Void,
-                             onFailure: @escaping (NTError) -> Void) {
-            App.uServer
-                .request(api: Api.newsList(index: index, items: items), type: List<NewsItem>.self)
-                .uSubscribe(onSuccess: onSuccess, onFailure: onFailure)
-                .disposed(by: disposeBag)
-        }
-    }
-}
-```
-
-**VC 调用**：
-```swift
-News.Server.newsList(index: 1, items: 20, disposeBag: disposeBag,
-                     onSuccess: { list in
-                         self.dataSource = Array(list)
-                         self.tableView.reloadData()
-                     },
-                     onFailure: { error in
-                         UHUD.showError(error, inView: self.view)
-                     })
-```
-
-### 11.2 新增一个 POST 提交（无响应）
+### 11.1 新增一个 POST 提交（无响应）
 
 ```swift
 extension News {
@@ -878,7 +713,7 @@ static func publish(title: String, content: String, disposeBag: DisposeBag,
 }
 ```
 
-### 11.3 图片上传
+### 11.2 图片上传
 
 ```swift
 extension Upload {
@@ -908,12 +743,12 @@ App.uServer
     .disposed(by: disposeBag)
 ```
 
-### 11.4 主动失效缓存
+### 11.3 主动失效缓存
 
 ```swift
 // 发布成功后，失效列表缓存
 News.Server.publish(...) { _ in
-    App.uServer.removeCache(for: News.Api.newsList(index: 1, items: 20))
+    App.uServer.removeCache(for: News.Api.list(index: 1, items: 20))
     self.navigationController?.popViewController(animated: true)
 }
 ```
