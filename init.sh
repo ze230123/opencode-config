@@ -4,10 +4,27 @@
 # 用法:
 #   本地: ./init.sh /path/to/project
 #   远程: curl -sL https://raw.githubusercontent.com/ze230123/opencode-config/main/init.sh | bash -s /path/to/project
+# 选项:
+#   --all-skills    跳过 skill 选择，安装全部 skill（用于非交互/CI 场景）
 
 set -e
 
-TARGET="${1:-.}"
+TARGET=""
+ALL_SKILLS=0
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --all-skills) ALL_SKILLS=1 ;;
+    --help|-h)
+      echo "用法: init.sh [--all-skills] [目标目录]"
+      echo "  --all-skills    跳过 skill 选择，安装全部 skill"
+      exit 0
+      ;;
+    -*) echo "未知选项: $1" >&2; exit 1 ;;
+    *) [ -z "$TARGET" ] && TARGET="$1" ;;
+  esac
+  shift
+done
+TARGET="${TARGET:-.}"
 
 if [ ! -d "${TARGET}" ]; then
   echo "错误: 目录 ${TARGET} 不存在"
@@ -57,11 +74,71 @@ done
 
 # .opencode/skills
 mkdir -p "${TARGET}/.opencode/skills"
-for old in "${TARGET}/.opencode/skills/"*/; do
-  [ -d "$old" ] && [ ! -d "${SCRIPT_DIR}/skills/$(basename "$old")" ] && rm -rf "$old" && echo "  删除 skills/$(basename "$old")（源中已不存在）"
-done
+
+# 收集源中的 skill 列表及其简短描述（取 description 第一个中文句号前的内容）
+SKILL_NAMES=()
+SKILL_SUMMARIES=()
 for d in "${SCRIPT_DIR}/skills/"*/; do
-  [ -d "$d" ] && name=$(basename "$d") && mkdir -p "${TARGET}/.opencode/skills/${name}" && cp "${d}SKILL.md" "${TARGET}/.opencode/skills/${name}/" && echo "  复制 skills/${name}/SKILL.md"
+  [ -d "$d" ] || continue
+  name="$(basename "$d")"
+  summary="$(awk -F'"' '/^description:/{print $2; exit}' "${d}SKILL.md" 2>/dev/null | awk -F'。' '{print $1}')"
+  [ -z "$summary" ] && summary="(无描述)"
+  SKILL_NAMES+=("$name")
+  SKILL_SUMMARIES+=("$summary")
+done
+
+# 决定安装哪些 skill（SELECTED_STR 用首尾空格包裹，便于 case 匹配）
+SELECTED_STR=""
+if [ "${ALL_SKILLS}" = "1" ] || [ ${#SKILL_NAMES[@]} -eq 0 ]; then
+  for name in "${SKILL_NAMES[@]}"; do SELECTED_STR="${SELECTED_STR} ${name}"; done
+else
+  echo ""
+  echo "==> 选择要安装的 Skills"
+  echo "  （输入序号，逗号或空格分隔，如 1,3,5；留空=全部安装）"
+  n=${#SKILL_NAMES[@]}
+  for i in "${!SKILL_NAMES[@]}"; do
+    printf "  [%d] %-22s %s\n" "$((i+1))" "${SKILL_NAMES[$i]}" "${SKILL_SUMMARIES[$i]}"
+  done
+  read -p "  选择: " selection </dev/tty
+  if [ -z "$selection" ]; then
+    for name in "${SKILL_NAMES[@]}"; do SELECTED_STR="${SELECTED_STR} ${name}"; done
+  else
+    # 把中英文逗号统一转成空格后再遍历
+    for num in $(echo "$selection" | tr ',，' '   '); do
+      case "$num" in
+        *[!0-9]*) echo "  忽略无效序号: $num" ;;
+        *)
+          if [ "$num" -ge 1 ] 2>/dev/null && [ "$num" -le "$n" ] 2>/dev/null; then
+            SELECTED_STR="${SELECTED_STR} ${SKILL_NAMES[$((num-1))]}"
+          else
+            echo "  忽略超出范围的序号: $num"
+          fi
+          ;;
+      esac
+    done
+  fi
+fi
+SELECTED_STR=" ${SELECTED_STR} "
+
+# 清理：源中已不存在的目录（与用户选择无关，源删了才删）
+for old in "${TARGET}/.opencode/skills/"*/; do
+  [ -d "$old" ] || continue
+  oldname="$(basename "$old")"
+  if [ ! -d "${SCRIPT_DIR}/skills/${oldname}" ]; then
+    rm -rf "$old" && echo "  删除 skills/${oldname}（源中已不存在）"
+  fi
+done
+
+# 安装选中的 skill；未选中的保留不动
+for i in "${!SKILL_NAMES[@]}"; do
+  name="${SKILL_NAMES[$i]}"
+  case "${SELECTED_STR}" in
+    *" ${name} "*)
+      mkdir -p "${TARGET}/.opencode/skills/${name}"
+      cp "${SCRIPT_DIR}/skills/${name}/SKILL.md" "${TARGET}/.opencode/skills/${name}/"
+      echo "  复制 skills/${name}/SKILL.md"
+      ;;
+  esac
 done
 
 # plans/template

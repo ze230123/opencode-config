@@ -17,7 +17,7 @@
 | `workflow.md` | `.opencode/workflow.md` | 总是覆盖 |
 | `agents/*.md` | `.opencode/agents/*.md` | 总是覆盖；目标中源已删除的旧文件会被清理 |
 | `agents-guide.md` | `.opencode/agents-guide.md` | 总是覆盖 |
-| `skills/<name>/SKILL.md` | `.opencode/skills/<name>/SKILL.md` | 总是覆盖；源已删除的目录会被清理 |
+| `skills/<name>/SKILL.md` | `.opencode/skills/<name>/SKILL.md` | 安装时可选择；选中的覆盖，未选中的保留；源已删除的目录会被清理 |
 | `plans/template/*.md` | `plans/template/*.md` | 总是覆盖；源已删除的旧模板会被清理 |
 | `reviews/template/*.md` | `reviews/template/*.md` | 同上 |
 | `PROFILE.md` | 目标项目根 | **仅当不存在时创建，永不覆盖** |

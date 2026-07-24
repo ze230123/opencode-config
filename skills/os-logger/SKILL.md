@@ -98,6 +98,8 @@ logger.fault("数据损坏，无法恢复")
 
 Debug 级别在 Release 构建中默认不输出，无需代码级过滤。
 
+> 正常操作不要用 `.error`/`.fault`（如「请求收到」用 `.debug`）；`.error` 仅可恢复错误，`.fault` 仅不可恢复故障。
+
 ## 字符串插值
 
 `os.Logger` 原生支持字符串插值，编译器自动优化为惰性求值（日志未输出时不会求值）：
@@ -541,38 +543,6 @@ func fetchUserData() async {
 `os.Logger` 是 `os_log` 的 Swift 原生封装，底层共享同一日志基础设施。新项目应优先使用 `os.Logger`。
 
 ## 最佳实践
-
-### Logger 声明
-
-```swift
-// ✅ 好：静态常量，整个类共享
-class NetworkManager {
-    private static let logger = Logger(subsystem: "com.example.app", category: "Network")
-}
-
-// ❌ 差：每次调用创建新实例
-func fetch() {
-    let logger = Logger(subsystem: "com.example.app", category: "Network")
-}
-```
-
-### 隐私标注
-
-```swift
-// ✅ 好：敏感数据显式标注隐私
-logger.info("用户 \(email, privacy: .private(mask: .hash)) 登录")
-
-// ❌ 差：依赖默认行为，意图不明确
-logger.info("用户 \(email) 登录")
-```
-
-### 日志级别选择
-
-- **`.debug`**：开发期诊断信息，Release 不输出
-- **`.info`**：重要业务事件（启动、登录、请求完成）
-- **`.error`**：可恢复的错误（请求失败、解析错误）
-- **`.fault`**：不可恢复的严重故障（数据损坏、逻辑不一致）
-- 正常操作不要用 `.error` 或 `.fault`（如"请求收到"用 `.debug`）
 
 ### 库中接受 Logger
 
