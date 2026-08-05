@@ -1,7 +1,7 @@
-# Code Review {{功能名}} v{{N}} - {{功能标题}}
+# Code Review {{功能名}} v{{版本号}} - {{功能标题}}
 
-> **关联 Plan：** plan-{{功能名}}-v{{N}}.md
-> **关联 Review：** review-{{功能名}}-v{{N}}.md
+> **关联 Plan：** plan-{{功能名}}-v{{版本号}}.md
+> **关联 Review：** review-{{功能名}}-v{{版本号}}.md
 > **规范依据：** `.opencode/skills/coding-standards/SKILL.md`、`.opencode/skills/naming-conventions/SKILL.md`
 > **Reviewer：** {{reviewer 姓名 / AI}}
 > **Review 日期：** {{YYYY-MM-DD}}

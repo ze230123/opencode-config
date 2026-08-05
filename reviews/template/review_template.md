@@ -1,6 +1,6 @@
-# Review {{功能名}} v{{N}} - {{功能标题}}
+# Review {{功能名}} v{{版本号}} - {{功能标题}}
 
-> **关联 Plan：** plan-{{功能名}}-v{{N}}.md  
+> **关联 Plan：** plan-{{功能名}}-v{{版本号}}.md  
 > **Reviewer：** {{reviewer 姓名 / AI}}  
 > **Review 日期：** {{YYYY-MM-DD}}
 
