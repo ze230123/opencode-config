@@ -33,7 +33,7 @@
 
 | 路径 | 角色 | 是否分发 |
 |------|------|---------|
-| `agents/` | 子代理定义（planner / annotater / coder / reviewer） | 是 |
+| `agents/` | 子代理定义（planner / annotater / coder / reviewer / adr） | 是 |
 | `skills/` | Skill 定义，每目录一个 `SKILL.md` | 是 |
 | `plans/template/` | 计划模板（Swift Feature / Swift Refactor） | 是 |
 | `reviews/template/` | Review 模板（功能收尾 / 代码审查） | 是 |
@@ -49,7 +49,7 @@
 - **agent frontmatter**：`description`（含 `USE FOR` / `DO NOT USE FOR`）、`mode: subagent`、可选 `permission`（如 annotater `bash: deny`）。
 - **skill frontmatter**：`name`、`description`（含 `USE FOR` / `DO NOT USE FOR`）、`license`、`metadata.author/version`。
 - 内容用中文，专有名词保持英文——与现有文档一致。
-- 修改 agent / workflow 时，必须保持 **plan → annotate → code → review** 的阶段分离与 plan 状态机（`规划中 → 实施中 → review 中 → review 打回 → 已完成`）一致。详见 `workflow.md`、`dev-workflow.md`。
+- 修改 agent / workflow 时，必须保持 **plan → annotate → code → review** 的阶段分离与 plan 状态机（主线 `规划中 → 实施中 → review 中 → 已完成`；`review 中` 经 `review 打回` 回退修复后重新 review）一致。详见 `workflow.md`、`dev-workflow.md`。
 - 本仓库的 `AGENTS.md` 描述仓库自身；目标项目里的 `AGENTS.md` 由 `opencode /init` 生成、描述该项目，两者无关，不要在本仓库替目标项目写项目级上下文。
 
 ## 提交约定

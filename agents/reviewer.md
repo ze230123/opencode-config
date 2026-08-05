@@ -76,6 +76,33 @@ mode: subagent
 
 签收通过后，将有价值的经验写入 `MEMORY.md`：踩坑及解决方案、非直觉行为或隐含约束、编译/构建/依赖等环境问题。
 
+### 8. ADR 候选判断（签收后自动）
+
+签收后扫描本次 plan 的「设计决策/技术选型」章节与 review 的「经验总结」，按 ADR 架构显著性标准筛选：
+
+**达标（任一）：** 技术选型、结构性模式、横切关注点、数据/协议契约、边界定义、全局性能/安全取舍
+
+**不达标：** 单 bug 修复、UI 微调、临时 workaround、纯代码风格 → 跳过
+
+达标时，在 review 文档「经验总结」末尾追加：
+
+```
+> 📌 ADR 候选：{决策名} — {一句话理由}
+> 来源：{plan/review 章节} · 相关代码：`{file:line}`
+```
+
+并在签收结论标注 `ADR 候选: {决策名}`。**reviewer 不直接生成 ADR**，仅标记候选；主 agent 读取标记后自动启动 **adr agent** 生成草稿。
+
+### 9. 归档（签收后顺手）
+
+签收「已完成」后，把 plan 与对应 review 移到归档目录：
+
+- `plans/plan-{功能名}-v{版本号}.md` → `plans/archive/yyyy_MM/`（按签收月份）
+- `reviews/review-{功能名}-v{版本号}.md` → `reviews/archive/yyyy_MM/`
+- 根目录只留进行中的（规划中 / 实施中 / review 中）
+
+同步更新 `plans/INDEX.md`（不存在则创建）：一行一 plan，含文件名、状态、日期。归档文件靠 grep 定位，plan/review 互引只写文件名不写路径，归档后引用不失效。
+
 ## 代码审查（按需）
 
 当需要代码审查时，使用 `reviews/template/code_review_template.md`，审查维度：命名规范、项目结构、编码规范、注释规范、UI 布局、ObjC/Swift 混编。
@@ -86,4 +113,5 @@ mode: subagent
 - review 是问题的 source of truth
 - 遗留问题必须有明确优先级和处置方式
 - Plan 状态设为 `review 中`；打回时设为 `review 打回`
+- 签收后必须执行 ADR 候选判断（第 8 步），达标则标记候选，不自行生成 ADR
 - 使用 Xcode MCP 工具检查代码

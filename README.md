@@ -8,7 +8,7 @@
 
 ```bash
 # 方式一：在目标项目根目录下远程一行搞定
-curl -sL https://raw.githubusercontent.com/ze230123/opencode-config/main/init.sh | bash
+curl -sL https://raw.githubusercontent.com/ze230123/opencode-config/main/init.sh | bash -s /path/to/project
 
 # 方式二：本地脚本（可指定路径，默认为当前目录）
 ./init.sh /path/to/new-project
@@ -26,8 +26,8 @@ git pull
 | 目录/文件 | 说明 |
 |----------|------|
 | `workflow.md` | 工作流约束（核心原则、协作流程、职责边界、上下文管理） |
-| `agents/` | 自定义 Agent（planner, annotater, coder, reviewer） |
-| `skills/` | Skill 定义（coding-standards, naming-conventions, os-logger, urouter） |
+| `agents/` | 自定义 Agent（planner, annotater, coder, reviewer, adr） |
+| `skills/` | Skill 定义（coding-standards, naming-conventions, os-logger, urouter, network） |
 | `plans/template/` | 计划模板（Swift Feature, Swift Refactor） |
 | `reviews/template/` | Review 模板（功能收尾, 代码审查） |
 | `agents-guide.md` | Agent 使用说明 |

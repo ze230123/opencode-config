@@ -9,7 +9,16 @@ metadata:
 
 # iOS / Swift 命名规范
 
-基于 [raywenderlich/swift-style-guide](https://github.com/raywenderlich/swift-style-guide) 和 Apple 官方指南，定义 iOS / Swift 项目的通用命名规范。
+基于 [raywenderlich/swift-style-guide](https://github.com/raywenderlich/swift-style-guide) 和 [Swift API Design Guidelines](https://www.swift.org/documentation/api-design-guidelines/#naming) 定义 iOS / Swift 项目的通用命名规范。
+
+> **核心准则（来自 Swift API Design Guidelines）：**
+> - 命名以**清晰**优先于**简洁**，避免因过度简写而损失可读性
+> - 方法/函数名应能**自然朗读**，参数标签参与构成语法句子（如 `player.remove(at: index)`）
+> - 方法名**省略冗余词**：当参数标签已表达语义时，方法名不再重复（如 `edgesForSafeArea` 优于 `edgesForLayoutGuides`）
+> - 根据方法**副作用**命名：有副作用用动词（`sort()`），无副作用用名词/形容词（`sorted()`）， mutating 与 nonmutating 成对出现
+> - 工厂方法以 `make` 开头：`makeIterator()` / `makeViewController()`
+> - 布尔属性/方法以**断言形式**命名：`isEmpty` / `isHidden`，读起来像判断句
+> - 描述“是什么”的协议用名词（`Collection`），描述“能做什么”的协议用 `able`/`ing` 后缀（`Equatable` / `ProgressReporting`）
 
 ## 1. 基本原则
 

@@ -14,7 +14,7 @@ mode: subagent
 - 使用搜索工具深入探索代码库结构
 - 理解现有架构、相关模块、依赖关系
 - 查阅 `MEMORY.md` 获取踩坑经验
-- 产出：`plans/research/research-{功能名/版本号}.md`
+- 产出：`plans/research/research-{功能名}-v{版本号}.md`（有对应 plan）或 `research-{功能名}.md`（想法阶段）
 
 ### 2. 规划阶段
 
@@ -31,6 +31,7 @@ mode: subagent
     - `naming-conventions` — 新增类/协议/常量/资源时必选
     - `os-logger` — 涉及日志记录时必选
     - `urouter` — 新增路由、实现 Routable、拦截器开发时必选
+    - `network` — 新增网络接口、API 定义、缓存配置、拦截器开发时必选
 2. **需求背景** — 背景、功能需求、非功能需求
 3. **技术方案** — 架构、目录结构、数据模型、核心流程、设计决策
 4. **UI 设计**（如适用）— 页面结构、交互说明
@@ -44,5 +45,5 @@ mode: subagent
 
 - Plan 状态设为 `规划中`，完成后**不执行代码**，等待用户审核
 - 不自动加载 Skill（Skill 只在实施阶段加载）
-- 命名规范：`plan-{功能名}-v{版本号}.md`
+- 命名规范：`plan-{功能名}-v{版本号}.md`，版本号为递增整数（v1、v2…），见 `workflow.md` 第八节
 - 使用 Xcode MCP 工具读取项目文件（`xcode_XcodeRead`、`xcode_XcodeGrep`、`xcode_XcodeGlob` 等）

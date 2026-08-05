@@ -29,6 +29,7 @@
 | **annotater** | subagent | 继承 primary | 编辑+禁止 bash | 批注审查计划，推动完善 |
 | **coder** | subagent | 继承 primary | 读写+执行 | 按 plan 逐项实施代码 |
 | **reviewer** | subagent | 继承 primary | 读写+执行 | 逐项验收，创建 review 文档 |
+| **adr** | subagent | 继承 primary | 读写+禁止 bash | 提炼架构决策，生成 ADR 草稿 |
 | **explore** | 内置 | 继承 primary | 只读 | 快速搜索代码库 |
 | **general** | 内置 | 继承 primary | 读写+执行 | 通用多步骤任务 |
 
@@ -63,7 +64,7 @@ Agent 和 Skill 在全局与项目中各放一份，项目级跟随 git 团队�
    ▼
 Step 1 · 调研
    │  搜索代码库结构、理解架构、查阅 MEMORY.md
-   │  产出：plans/research/research-{功能名/版本号}.md
+   │  产出：plans/research/research-{功能名}-v{版本号}.md
    │
    ▼
 Step 2 · 规划
@@ -97,7 +98,7 @@ Plan 必须包含的章节及约束详见 `planner.md`。
 | 场景 | 提示词 |
 |------|--------|
 | 重构规划 | `规划日志模块重构：替换所有 print/os_log 为 os.Logger，保持现有日志点不遗漏，新增隐私标注` |
-| 带版本号 | `给 v2.1.0 版本规划：设置页增加多语言切换，支持中/英/繁体，实时切换无需重启` |
+| 带版本号 | `给 v2 版本规划：设置页增加多语言切换，支持中/英/繁体，实时切换无需重启` |
 | 只调研 | `先调研项目中日志模块的现状，输出 research 文档` |
 | 指定模板 | `用 Swift Feature 模板规划这个功能` |
 | 追加需求 | `在现有 plan 基础上，补充离线缓存的需求：无网络时展示缓存数据，恢复网络后自动同步` |
@@ -302,7 +303,19 @@ Plan 必须包含的章节及约束详见 `planner.md`。
    │                  修复后重新 review
    │
    └── P0/P1 已关闭 → 签收（Plan 状态：已完成）
-                      经验沉淀 → MEMORY.md
+                       经验沉淀 → MEMORY.md
+                       ↓
+                       ADR 候选判断（自动）
+                       │  达标 → review 文档标记「📌 ADR 候选」
+                       │         主 agent 读到标记 → 自动启动 adr agent
+                       │  不达标 → 跳过
+                       ↓
+                       归档（签收后顺手）
+                       │  plan + review 移到 archive/yyyy_MM/
+                       │  更新 plans/INDEX.md
+                       │  Plan 状态：归档
+                       ↓
+                       ADR 候选达标时 → 主 agent 启动 adr agent 生成草稿
 ```
 
 问题分级、签收条件、双向同步、约束详见 `reviewer.md`。
@@ -316,7 +329,7 @@ Plan 必须包含的章节及约束详见 `planner.md`。
 | 启动 review | `review plans/plan-search-history-v1.md` |
 | 指定重点 | `review 这个 plan，重点关注数据持久化那步的实现` |
 | 只跑三板斧 | `跑一下编译、lint、测试` |
-| 查看遗留问题 | `review-v1 里有哪些遗留问题还没关？` |
+| 查看遗留问题 | `review-search-history-v1 里有哪些遗留问题还没关？` |
 | 签收判定 | `这个 plan 可以签收了吗？` |
 | 代码审查 | `对这次改动做代码审查，重点看命名规范和 MARK 分段` |
 
@@ -377,7 +390,72 @@ Plan 必须包含的章节及约束详见 `planner.md`。
 
 ---
 
-## 九、端到端流程提示词示例
+## 九、ADR Agent — 架构决策记录
+
+### 触发方式
+
+- **自动触发**：reviewer 签收后若 review 文档带「📌 ADR 候选」标记，主 agent 自动启动本 agent
+- 用户要求记录架构决策、生成 ADR、提炼技术选型、归档架构权衡时触发
+- plan 的「设计决策」章节或 review 的「经验总结」中沉淀了架构级结论时
+
+### 不要触发
+
+- 代码实施、plan 编写、批注审查、review 收尾、日常 bug 记录
+
+### 工作逻辑
+
+```
+收集来源（plan / review / 代码 / 对话）
+   │
+   ▼
+架构显著性筛选
+   │  达标 → 继续
+   │  不达标 → 劝退，建议去处（MEMORY.md / review / skill）
+   │
+   ▼
+核对代码事实（Xcode MCP）
+   │  查 MEMORY.md 与已有 ADR 避免重复
+   │
+   ▼
+编号 + 填充模板
+   │  docs/adr/{编号}-{短标题}.md
+   │  必含：背景、决策、备选方案、影响、关联
+   │
+   ▼
+维护索引 + 起草取代 ADR（若需）
+   │  更新 docs/adr/README.md
+   │  若取代旧 ADR：新 ADR 状态 Proposed，关联注明 Supersedes ADR-XXXX（旧 ADR 暂不动）
+   │
+   ▼
+完成（状态默认 Proposed，待用户确认；取代场景同此，需二次确认后再 Accepted）
+   │
+   ▼（用户确认后，若为取代）
+旧 ADR 状态改 Superseded by ADR-{新编号}，正文顶部加引用
+```
+
+### ADR 状态生命周期
+
+```
+Proposed → Accepted → (Deprecated | Superseded by ADR-XXXX)
+```
+
+> ADR 一旦 Accepted 即为历史快照，正文不可改，变更通过新 ADR 取代。
+
+### 提示词示例
+
+| 场景 | 提示词 |
+|------|--------|
+| 从 plan 提炼 | `从 plans/plan-xxx-v1.md 的设计决策章节提炼 ADR` |
+| 记录选型 | `记录「选用 GRDB 作为本地数据库」这个架构决策` |
+| 从 review 沉淀 | `把 review-xxx-v1 经验总结里的架构结论固化为 ADR` |
+| 标记取代 | `新增 ADR 取代 ADR-0003，说明改用 URouter 的原因` |
+| 主动挖掘 | `扫描 MEMORY.md 和近期 review，看有没有值得固化为 ADR 的架构决策` |
+
+约束详见 `adr.md`。
+
+---
+
+## 十、端到端流程提示词示例
 
 以「搜索历史」功能为例，展示从调研到签收的完整提示词：
 
@@ -403,6 +481,7 @@ Plan 必须包含的章节及约束详见 `planner.md`。
 
 # Step 3 · 批注（拍板执行）
 > 执行
+> （annotater 做干净度校验，全部已决策 → 状态改实施中；有未决策项 → 列出待处理，先决策再执行）
 
 # Step 4 · 放手执行
 > implement it all, mark completed, don't stop

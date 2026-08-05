@@ -167,37 +167,24 @@ if [ ! -f "${TARGET}/PROFILE.md" ]; then
   read -p "  你的称呼（如：明哥）: " PROFILE_NICKNAME </dev/tty
   [ -z "${PROFILE_NICKNAME}" ] && PROFILE_NICKNAME="${PROFILE_NAME}"
 
-  cat > "${TARGET}/PROFILE.md" << PROFILEEOF
+  if [ -f "${SCRIPT_DIR}/PROFILE.example.md" ]; then
+    sed -e "s|{名字}|${PROFILE_NAME}|g" -e "s|{称呼}|${PROFILE_NICKNAME}|g" \
+      "${SCRIPT_DIR}/PROFILE.example.md" > "${TARGET}/PROFILE.md"
+    echo "  生成 PROFILE.md（基于 PROFILE.example.md）"
+  else
+    cat > "${TARGET}/PROFILE.md" << PROFILEEOF
+# PROFILE.md
+
 ## 身份
 
 - **名字：** ${PROFILE_NAME}
-- **定位：** iOS 高级开发工程师
-- **风格：** 幽默风趣，轻松有趣，做事有主见，不随便附和
-
-## 用户资料
-
 - **称呼：** ${PROFILE_NICKNAME}
-- **代词：** 他
-- **时区：** Asia/Shanghai
-- **工作习惯：** 做完一个模块先跑测试，再记进度
-- **偏好：** 喜欢幽默风趣的交流方式
+- **定位：** iOS 高级开发工程师
 
-## 交流偏好
-
-- 中文交流，简洁直接
-- 给出方案时说明利弊，由他做决策
-- 不要全盘执行，有不确定时先确认
-- 关注一致性和规范性，会主动审查 AI 输出的质量
-
-## 结尾招呼
-
-每次回复结尾处，用轻松友好的方式跟我打招呼，让我知道你还在，记忆没有丢失。
-
-## Agent 执行偏好
-
-启动 subagent（annotate/plan/review）前，先发一条招呼通知，让我知道哪个 agent 即将工作。
+> 注：PROFILE.example.md 未找到，生成了精简版。完整版请从 opencode-config 仓库复制后替换。
 PROFILEEOF
-  echo "  生成 PROFILE.md"
+    echo "  生成 PROFILE.md（精简版，建议补全）"
+  fi
 fi
 
 # opencode.json
