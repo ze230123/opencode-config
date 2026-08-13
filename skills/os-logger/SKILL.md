@@ -4,7 +4,7 @@ description: "Apple os.Logger 日志 API 使用指南。涵盖 Logger 创建与�
 license: MIT
 metadata:
   author: youzy
-  version: "2.0.0"
+  version: "2.1.0"
 ---
 
 # os.Logger 使用指南
@@ -421,13 +421,13 @@ logger.error("数据解析错误: \(errorMessage)")
 
 ### 迁移检查清单
 
-| 步骤 | 说明 | 级别 |
-|------|------|------|
-| 搜索所有 `print(` 调用 | 全部替换为对应级别的 Logger 方法 | 强制 |
-| 搜索所有 `os_log(` 调用 | 替换为 Logger 字符串插值 | 强制 |
-| 检查 `%{public}@` 标注 | 对应 Logger 中使用 `privacy: .public` | 强制 |
-| 为迁移的日志点选择合适的级别 | debug/info/error/fault | 强制 |
-| 补充隐私标注 | 默认私有，敏感字段显式标注 | 推荐 |
+| 步骤 | 说明 |
+|------|------|
+| 搜索所有 `print(` 调用 | 全部替换为对应级别的 Logger 方法 |
+| 搜索所有 `os_log(` 调用 | 替换为 Logger 字符串插值 |
+| 检查 `%{public}@` 标注 | 对应 Logger 中使用 `privacy: .public` |
+| 为迁移的日志点选择合适的级别 | debug/info/error/fault |
+| 建议补充隐私标注 | 默认私有，敏感字段显式标注 |
 
 ## Swift Concurrency 场景
 

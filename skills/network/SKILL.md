@@ -4,7 +4,7 @@ description: "iOS 网络层架构与使用规范（基于 Alamofire + RxSwift + 
 license: MIT
 metadata:
   author: youzy
-  version: "1.1.0"
+  version: "1.2.0"
 ---
 
 # iOS 网络层架构与使用规范
@@ -149,14 +149,14 @@ extension News {
 
 ### 3.4 接口定义规范
 
-| 规则 | 说明 | 级别 |
-|------|------|------|
-| 一个接口一个 `case` | 参数用关联值传入，禁止全局可变参数 | 强制 |
-| `path` 集中在 `switch` 声明 | 全小写，多词驼峰 `/news/detail` | 强制 |
-| `method` 与 `task` 配对 | GET 用 query encoder，POST 用 JSON encoder | 强制 |
-| 业务专属 header 才写 `headers` | 公共 header（token/uid/版本）由拦截器统一注入 | 强制 |
-| 每个接口显式声明 `configuration` | 不依赖全局默认缓存策略 | 强制 |
-| `baseURL` 从集中管理的 `Host` 取 | 禁止散落字符串，见 §9 | 强制 |
+| 规则 | 说明 |
+|------|------|
+| 一个接口一个 `case` | 参数用关联值传入，禁止全局可变参数 |
+| `path` 集中在 `switch` 声明 | 全小写，多词驼峰 `/news/detail` |
+| `method` 与 `task` 配对 | GET 用 query encoder，POST 用 JSON encoder |
+| 业务专属 header 才写 `headers` | 公共 header（token/uid/版本）由拦截器统一注入 |
+| 每个接口显式声明 `configuration` | 不依赖全局默认缓存策略 |
+| `baseURL` 从集中管理的 `Host` 取 | 禁止散落字符串，见 §9 |
 
 ## 4. 统一响应模型
 
@@ -205,13 +205,13 @@ extension List: Collection, MutableCollection {
 
 ### 4.4 响应模型规范
 
-| 规则 | 说明 | 级别 |
-|------|------|------|
-| 统一顶级响应 `HttpResult<T>` | 业务层只解 `result`，`isSuccess` 由后端字段决定，非本地 code 判断 | 强制 |
-| 空响应用 `VoidResult` 占位 | 避免 `result == nil` 解码失败 | 强制 |
-| 列表用 `List<T>` | 内置 `Collection` + `MutableCollection`，复用遍历语法 | 强制 |
-| `isSuccess` 在封装层前置校验 | 依据后端返回的 `isSuccess` 字段，失败抛 `NTError.server(statusCode:message:)` | 强制 |
-| 业务值类型用 `ValueResult` | `IntValueResult`/`BoolValueResult` 通用值响应 | 推荐 |
+| 规则 | 说明 |
+|------|------|
+| 统一顶级响应 `HttpResult<T>` | 业务层只解 `result`，`isSuccess` 由后端字段决定，非本地 code 判断 |
+| 空响应用 `VoidResult` 占位 | 避免 `result == nil` 解码失败 |
+| 列表用 `List<T>` | 内置 `Collection` + `MutableCollection`，复用遍历语法 |
+| `isSuccess` 在封装层前置校验 | 依据后端返回的 `isSuccess` 字段，失败抛 `NTError.server(statusCode:message:)` |
+| 建议业务值类型用 `ValueResult` | `IntValueResult`/`BoolValueResult` 通用值响应 |
 
 ## 5. 统一错误模型
 
@@ -234,14 +234,14 @@ public enum NTError: Error {
 
 ### 5.2 错误处理规范
 
-| 规则 | 说明 | 级别 |
-|------|------|------|
-| 单一 `NTError` 枚举覆盖所有错误 | 上层只判一种类型 | 强制 |
-| `NTError` 实现 `LocalizedError` | 用 `error.localizedDescription` 取中文描述，UI 直接展示 | 强制 |
-| 系统错误自动映射为 `NTError` | `URLError`/`AFError` 由框架内部映射，业务层只处理 `NTError` | 强制 |
-| 业务失败（`isSuccess == false`）前置抛错 | 封装层在 `responseDecodable` 内依后端 `isSuccess` 抛 `NTError.server(statusCode:message:)` | 强制 |
-| 全局错误用 `catchError` 闭包注入 | 不阻断 Rx 链，见 §6.3 | 强制 |
-| UI 提示用 `error.localizedDescription` | 不暴露原始 Error | 推荐 |
+| 规则 | 说明 |
+|------|------|
+| 单一 `NTError` 枚举覆盖所有错误 | 上层只判一种类型 |
+| `NTError` 实现 `LocalizedError` | 用 `error.localizedDescription` 取中文描述，UI 直接展示 |
+| 系统错误自动映射为 `NTError` | `URLError`/`AFError` 由框架内部映射，业务层只处理 `NTError` |
+| 业务失败（`isSuccess == false`）前置抛错 | 封装层在 `responseDecodable` 内依后端 `isSuccess` 抛 `NTError.server(statusCode:message:)` |
+| 全局错误用 `catchError` 闭包注入 | 不阻断 Rx 链，见 §6.3 |
+| 建议UI 提示用 `error.localizedDescription` | 不暴露原始 Error |
 
 ## 6. Observable 异步范式
 
@@ -355,14 +355,14 @@ Observable.zip(version, tabbar)
 
 ### 6.5 异步范式规范
 
-| 规则 | 说明 | 级别 |
-|------|------|------|
-| 全 `Observable<T>` 驱动 | 禁止混用闭包回调/async-await（上传例外） | 强制 |
-| 主线程回调统一收口 | `uSubscribe`/`Observer` 订阅回调已在主线程，UI 直接操作 | 强制 |
-| 生命周期用 `DisposeBag` | VC/BaseController 持有，随生命周期释放 | 强制 |
-| fire-and-forget 用 `_ = ` 丢弃订阅 | 埋点/日志上传，不持引用 | 推荐 |
-| 全局错误用 `catchError` 闭包注入 | Server init 注入，不阻断 Rx 链，见 §6.3 | 强制 |
-| 业务层只处理 `NTError` | 系统错误已由框架映射，`onFailure` 收 `NTError` | 强制 |
+| 规则 | 说明 |
+|------|------|
+| 全 `Observable<T>` 驱动 | 禁止混用闭包回调/async-await（上传例外） |
+| 主线程回调统一收口 | `uSubscribe`/`Observer` 订阅回调已在主线程，UI 直接操作 |
+| 生命周期用 `DisposeBag` | VC/BaseController 持有，随生命周期释放 |
+| 建议fire-and-forget 用 `_ = ` 丢弃订阅 | 埋点/日志上传，不持引用 |
+| 全局错误用 `catchError` 闭包注入 | Server init 注入，不阻断 Rx 链，见 §6.3 |
+| 业务层只处理 `NTError` | 系统错误已由框架映射，`onFailure` 收 `NTError` |
 
 ## 7. 缓存策略
 
@@ -442,14 +442,14 @@ extension Expiry {
 
 ### 7.5 缓存规范
 
-| 规则 | 说明 | 级别 |
-|------|------|------|
-| 每个接口显式声明 `CacheConfiguration` | 不依赖全局默认 | 强制 |
-| 缓存 key 含 `path + parameters + module` | 参数进 key 避免冲突 | 强制 |
-| 过期时间用语义化 `Expiry` | `Expiry.time(.hour(1))` 嵌套语义化，禁裸 `TimeInterval`；无缓存用 `.never`，非 `.none` | 强制 |
-| 空集合不缓存 | `Collection.isEmpty` 跳过，避免脏数据 | 强制 |
-| 缓存版本化用 `module` | 响应头驱动，后端推版本整批失效 | 推荐 |
-| 主动失效用 `removeCache(for:)` | 数据变更后清理对应接口缓存 | 强制 |
+| 规则 | 说明 |
+|------|------|
+| 每个接口显式声明 `CacheConfiguration` | 不依赖全局默认 |
+| 缓存 key 含 `path + parameters + module` | 参数进 key 避免冲突 |
+| 过期时间用语义化 `Expiry` | `Expiry.time(.hour(1))` 嵌套语义化，禁裸 `TimeInterval`；无缓存用 `.never`，非 `.none` |
+| 空集合不缓存 | `Collection.isEmpty` 跳过，避免脏数据 |
+| 建议缓存版本化用 `module` | 响应头驱动，后端推版本整批失效 |
+| 主动失效用 `removeCache(for:)` | 数据变更后清理对应接口缓存 |
 
 ```swift
 // 主动失效缓存
@@ -530,14 +530,14 @@ public final class NetworkLogger: EventMonitor {   // 项目自定义版，非�
 
 ### 8.4 拦截器规范
 
-| 规则 | 说明 | 级别 |
-|------|------|------|
-| 公共 header 在拦截器统一注入 | Api 层只声明业务专属 header | 强制 |
-| 签名走 `RequestInterceptor.adapt` | 业务无感，按后端规范计算 | 强制 |
-| 超时在 `adapt` 内统一设置 | `timeoutInterval` | 强制 |
-| 限流用 `RequestVerifiable` + 持久化记录 | 框架协议仅 `invalid/save`，档位由项目实现 | 推荐 |
-| 日志走 `EventMonitor` | 框架默认 `Logger()`，项目可换 os.Logger 分级 + 隐私脱敏 | 强制 |
-| 全局错误用 `catchError` 闭包 | Token 过期跳登录等，见 §5.2 | 强制 |
+| 规则 | 说明 |
+|------|------|
+| 公共 header 在拦截器统一注入 | Api 层只声明业务专属 header |
+| 签名走 `RequestInterceptor.adapt` | 业务无感，按后端规范计算 |
+| 超时在 `adapt` 内统一设置 | `timeoutInterval` |
+| 建议限流用 `RequestVerifiable` + 持久化记录 | 框架协议仅 `invalid/save`，档位由项目实现 |
+| 日志走 `EventMonitor` | 框架默认 `Logger()`，项目可换 os.Logger 分级 + 隐私脱敏 |
+| 全局错误用 `catchError` 闭包 | Token 过期跳登录等，见 §5.2 |
 
 ## 9. 配置与多环境
 
@@ -596,11 +596,11 @@ extension App {
 
 ### 9.4 配置规范
 
-| 规则 | 说明 | 级别 |
-|------|------|------|
-| 域名在 `Host` 集中声明 | 派生用 `base + "/路径"` | 强制 |
-| 多环境用 Info.plist + `#if` 编译标志 | 禁止运行时判断 | 强制 |
-| 启动流程集中在 `Launch.run()` | 不在 AppDelegate 散落初始化 | 推荐 |
+| 规则 | 说明 |
+|------|------|
+| 域名在 `Host` 集中声明 | 派生用 `base + "/路径"` |
+| 多环境用 Info.plist + `#if` 编译标志 | 禁止运行时判断 |
+| 建议启动流程集中在 `Launch.run()` | 不在 AppDelegate 散落初始化 |
 
 ## 10. 文件组织约定
 
@@ -672,12 +672,12 @@ typealias NTError = UServer.NTError
 
 ### 10.4 文件组织规范
 
-| 规则 | 说明 | 级别 |
-|------|------|------|
-| 模块内 `+Api.swift` / `+Server.swift` 分文件 | 职责分离 | 强制 |
-| Server 方法用 `static func` | 无状态，模块直接调用 | 强制 |
-| 响应模型放 `Models/` | 与网络层分离 | 强制 |
-| 跨库类型用 `typealias` 简化 | 业务层少写前缀 | 推荐 |
+| 规则 | 说明 |
+|------|------|
+| 模块内 `+Api.swift` / `+Server.swift` 分文件 | 职责分离 |
+| Server 方法用 `static func` | 无状态，模块直接调用 |
+| 响应模型放 `Models/` | 与网络层分离 |
+| 建议跨库类型用 `typealias` 简化 | 业务层少写前缀 |
 
 ## 11. 完整示例
 

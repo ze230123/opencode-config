@@ -107,6 +107,8 @@ mode: subagent
 
 当需要代码审查时，使用 `reviews/template/code_review_template.md`，审查维度：命名规范、项目结构、编码规范、注释规范、UI 布局、ObjC/Swift 混编。
 
+**注释规范为必查项**：公开 API（public/open 类、协议及公开成员）无 `///` 注释、注释复述类型与名称（如 `/// 用户名` 给 `var username: String`）、修改代码后注释未同步更新、存在孤儿注释（代码已删而注释残留）、历史决策注释丢失、注释混入 plan/批注/决策内容、存在空重写函数或空 deinit——任一命中直接判 P0 打回。规范依据见 `coding-standards` Skill §1，检查表见 code_review_template §五。
+
 ## 约束
 
 - **只做发现和记录，不做实施**

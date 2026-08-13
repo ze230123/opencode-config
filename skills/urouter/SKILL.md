@@ -4,7 +4,7 @@ description: "URouter 路由框架使用及命名规范（通用版）。包含 
 license: MIT
 metadata:
   author: youzy
-  version: "2.0.0"
+  version: "2.1.0"
 ---
 
 # URouter 路由框架使用及命名规范
@@ -118,13 +118,13 @@ extension FooViewController: Routable {
 
 ### 2.4 creat 方法规范
 
-| 规则 | 说明 | 级别 |
-|------|------|------|
-| 必选参数缺失时返回 `nil` | 用 `guard` 检查必要参数 | 强制 |
-| 可选参数用 `parameters?["key"]` 直接取值 | 可能为 nil，赋值时自然处理 | 强制 |
-| `fromSource` 参数统一传递 | 用于埋点追踪来源 | 推荐 |
-| 参数从 `[String: String]?` 解析 | 所有值都是 String，需自行转换类型 | 强制 |
-| 复杂参数使用 `Parameter` 结构体 + Codable | 见 §2.5 | 推荐 |
+| 规则 | 说明 |
+|------|------|
+| 必选参数缺失时返回 `nil` | 用 `guard` 检查必要参数 |
+| 可选参数用 `parameters?["key"]` 直接取值 | 可能为 nil，赋值时自然处理 |
+| 建议`fromSource` 参数统一传递 | 用于埋点追踪来源 |
+| 参数从 `[String: String]?` 解析 | 所有值都是 String，需自行转换类型 |
+| 建议复杂参数使用 `Parameter` 结构体 + Codable | 见 §2.5 |
 
 ### 2.5 复杂参数模式（Parameter 结构体）
 
@@ -277,13 +277,13 @@ struct FooInterceptor: UInterceptor {
 
 ### 5.4 拦截器开发规范
 
-| 规则 | 说明 | 级别 |
-|------|------|------|
-| 拦截器必须是 `struct` | 轻量无状态 | 强制 |
-| 先判断 port 是否匹配 | 不匹配直接返回原 URL，避免不必要的处理 | 强制 |
-| 使用 `guard` 尽早返回 | 保持逻辑清晰 | 强制 |
-| 重定向时用 `Router.url(for:)` | 保持 URL 格式统一 | 强制 |
-| 新增拦截器需注册到初始化处 | 按优先级顺序添加 | 强制 |
+| 规则 | 说明 |
+|------|------|
+| 拦截器必须是 `struct` | 轻量无状态 |
+| 先判断 port 是否匹配 | 不匹配直接返回原 URL，避免不必要的处理 |
+| 使用 `guard` 尽早返回 | 保持逻辑清晰 |
+| 重定向时用 `Router.url(for:)` | 保持 URL 格式统一 |
+| 新增拦截器需注册到初始化处 | 按优先级顺序添加 |
 
 ## 6. Port 权限扩展
 
@@ -311,13 +311,13 @@ extension Router.Port {
 
 ### 7.2 参数传递规范
 
-| 规则 | 说明 | 级别 |
-|------|------|------|
-| 参数值统一为 `String` 类型 | 路由参数类型为 `[String: String]?` | 强制 |
-| 数值参数需在 `creat` 中转换 | `parameters?["key"]?.intValue` | 强制 |
-| 使用 `guard` 验证必选参数 | 缺失返回 `nil` | 强制 |
-| 复杂参数用 `Parameter` 结构体 + Codable 序列化 | 保持类型安全 | 推荐 |
-| `fromSource` 参数统一传递 | 便于来源追踪 | 推荐 |
+| 规则 | 说明 |
+|------|------|
+| 参数值统一为 `String` 类型 | 路由参数类型为 `[String: String]?` |
+| 数值参数需在 `creat` 中转换 | `parameters?["key"]?.intValue` |
+| 使用 `guard` 验证必选参数 | 缺失返回 `nil` |
+| 建议复杂参数用 `Parameter` 结构体 + Codable 序列化 | 保持类型安全 |
+| 建议`fromSource` 参数统一传递 | 便于来源追踪 |
 
 > 参数辅助方法（如 `Dictionary.asURL()`、`asMiniParameters()` 等扩展）由各项目自行提供，非框架内置 API。
 
