@@ -156,6 +156,7 @@ enum College {
 | 正确使用 `var`/`let`/可选值 | 不变用 let，变用 var，可能 nil 用可选 |
 | 移除空重写函数 | 除仅调用 `super` 外无任何逻辑的 `override` 函数应删除；需要后续补充逻辑时用 `// TODO:` 标注 |
 | 移除空 `deinit` | 无任何清理逻辑的 `deinit {}` 应删除 |
+| 闭包中使用 `[weak self]` 避免循环引用 | `self` 可能被释放时用 `weak`，确保存活时用 `unowned`；非逃逸闭包无需 `[weak self]` |
 
 ### 2.3 MARK 分段
 
