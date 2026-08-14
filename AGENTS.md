@@ -6,7 +6,7 @@
 
 - 不是应用项目：没有 `Package.swift` / `package.json` / 测试 / lint 配置。不要找构建或测试命令。
 - 分发机制：`init.sh` 把本仓库内容复制到目标项目的 `.opencode/`、`plans/template/`、`reviews/template/`，并改写目标项目的 `opencode.json`。
-- 验证改动：本地跑 `bash init.sh /tmp/test-target` 检查产物。没有自动化测试。
+- 验证改动：本地跑 `bash init.sh /tmp/test-target` 检查产物；跑 `bash scripts/verify-structure.sh` 做静态检查。没有自动化测试。
 
 ## init.sh 分发契约
 
@@ -55,3 +55,11 @@
 ## 提交约定
 
 提交信息用 conventional 前缀（`feat:` / `fix:` / `refactor:` / `docs:` / `refine:`），正文可中英混合，参考近期 git log。
+
+## Skill 验证
+
+Skill 验证遵循 `skill-verification.md` 中定义的 6 层体系（静态结构 → Discovery → Trigger → Behavior → Negative → Regression）。
+
+- 测试用例存放于 `skills/<name>/tests/`，仅仓库内使用，`init.sh` 不分发
+- 静态结构检查：`bash scripts/verify-structure.sh`
+- 修改 Skill 后必须更新对应测试用例并执行回归测试
