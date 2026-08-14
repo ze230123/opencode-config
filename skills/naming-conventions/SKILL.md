@@ -29,6 +29,7 @@ metadata:
 | 禁止拼音与英文混合命名 | 特殊词汇可用拼音全拼，不可缩写 |
 | 杜绝不规范缩写 | 公认缩写可用，避免自创缩写 |
 | 类名/属性名/方法名用最少单词表达准确意思 | 避免冗余前缀 |
+| 点击事件方法以 `Action` 结尾 | 如 `likeAction`、`tapAction`、`submitAction` |
 
 ```swift
 class CollegeDetailViewController {
