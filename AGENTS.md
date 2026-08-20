@@ -48,7 +48,7 @@
 - **不要“纠正” `annotater` 拼写**——这是刻意命名（见 git log 的 rename 记录），agent 文件、触发规则、文档全部引用此名。改了会全链路断裂。
 - **agent frontmatter**：`description`（含 `USE FOR` / `DO NOT USE FOR`）、`mode: subagent`、可选 `permission`（如 annotater `bash: deny`）。
 - **skill frontmatter**：`name`、`description`（含 `USE FOR` / `DO NOT USE FOR`）、`license`、`metadata.author/version`。
-- 内容用中文，专有名词保持英文——与现有文档一致。
+- 内容与回复均用中文，专有名词保持英文——与现有文档一致。
 - 修改 agent / workflow 时，必须保持 **plan → annotate → code → review** 的阶段分离与 plan 状态机（主线 `规划中 → 实施中 → review 中 → 已完成`；`review 中` 经 `review 打回` 回退修复后重新 review）一致。详见 `workflow.md`、`dev-workflow.md`。
 - 本仓库的 `AGENTS.md` 描述仓库自身；目标项目里的 `AGENTS.md` 由 `opencode /init` 生成、描述该项目，两者无关，不要在本仓库替目标项目写项目级上下文。
 

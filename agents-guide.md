@@ -30,6 +30,7 @@
 | **coder** | subagent | 继承 primary | 读写+执行 | 按 plan 逐项实施代码 |
 | **reviewer** | subagent | 继承 primary | 读写+执行 | 逐项验收，创建 review 文档 |
 | **adr** | subagent | 继承 primary | 读写+禁止 bash | 提炼架构决策，生成 ADR 草稿 |
+| **image-reader** | subagent | 需用户配置视觉模型 | 只读+禁止 bash | 读取分析图片，UI 截图分析、OCR、差异比对 |
 | **explore** | 内置 | 继承 primary | 只读 | 快速搜索代码库 |
 | **general** | 内置 | 继承 primary | 读写+执行 | 通用多步骤任务 |
 
@@ -459,7 +460,61 @@ Proposed → Accepted → (Deprecated | Superseded by ADR-XXXX)
 
 ---
 
-## 十、端到端流程提示词示例
+## 十、Image Reader Agent — 图片读取分析
+
+### 触发方式
+
+- 用户要求读取图片、分析截图、提取图片文字、比对 UI 前后差异时触发
+
+### 不要触发
+
+- 代码实施、plan 编写、批注审查、review 收尾、视频处理
+
+### 模型配置
+
+> **必须配置支持视觉的模型才能正常工作。** 在项目或全局配置中为 `image-reader` agent 添加 `model` 字段：
+
+```yaml
+# .opencode/agents/image-reader.md 或 ~/.config/opencode/agents/image-reader.md
+model: <provider/model-id>
+```
+
+推荐：`gpt-4o`、`gpt-4o-mini`、`claude-3.5-sonnet`、`gemini-1.5-pro`。
+
+### 工作逻辑
+
+```
+接收图片路径
+   │
+   ▼
+定位图片（支持 PNG / JPEG / WebP / GIF / HEIC / BMP）
+   │
+   ▼
+按用户意图选择分析维度
+   ├── 内容描述：描述图片中的主体、场景、元素布局
+   ├── UI 分析：组件识别、布局结构、交互元素
+   ├── 文字提取：OCR 提取图片中的文字
+   ├── 差异比对：对比两张图片的变更点
+   └── 颜色分析：提取主色调、配色方案
+   │
+   ▼
+结构化输出分析结果
+```
+
+### 提示词示例
+
+| 场景 | 提示词 |
+|------|--------|
+| 图片描述 | `分析这张图片 Screenshots/settings.png` |
+| UI 分析 | `分析这张 UI 截图的设计布局和组件` |
+| 文字提取 | `提取这张截图里的所有文字` |
+| 差异比对 | `对比 before.png 和 after.png 的差异` |
+| 颜色分析 | `分析这张设计稿的配色方案` |
+| 批量分析 | `分析 Screenshots/ 目录下所有截图` |
+
+---
+
+## 十一、端到端流程提示词示例
 
 以「搜索历史」功能为例，展示从调研到签收的完整提示词：
 
