@@ -1,2 +1,5 @@
 # 临时工作区
 _work/
+
+# opencode 本地搜索覆盖（不分发）
+.ignore
