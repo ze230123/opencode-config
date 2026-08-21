@@ -34,7 +34,7 @@
 
 | 路径 | 角色 | 是否分发 |
 |------|------|---------|
-| `agents/` | 子代理定义（planner / annotater / coder / reviewer / adr） | 是 |
+| `agents/` | 子代理定义（planner / annotater / coder / reviewer） | 是 |
 | `skills/` | Skill 定义，每目录一个 `SKILL.md` | 是 |
 | `plans/template/` | 计划模板（Swift Feature / Swift Refactor） | 是 |
 | `reviews/template/` | Review 模板（功能收尾 / 代码审查） | 是 |

@@ -49,19 +49,17 @@
 | **annotater** | 批注审查、修正 plan | 代码实施、review、编写 plan |
 | **coder** | 按 plan 实施代码 | 编写 plan、批注、review |
 | **reviewer** | 验收、创建 review 文档 | 代码实施、编写 plan |
-| **adr** | 提炼架构决策、生成 ADR 草稿、维护 ADR 索引 | 代码实施、plan 编写、批注、review、动业务代码 |
 
 **主 Agent 规则：**
 - 收到批注决策时，必须传给 annotater 子代理执行修正，不得自行修改 plan
 - **收到「执行」类指令（执行 / implement it all / 放手执行等）时**，必须先调 annotater 做干净度校验与清理；annotater 返回「已就绪」（状态 `实施中` + 批注轮次 `已完成`）后才能调 coder。未就绪时告知用户未决策项，不调 coder
 - 每个阶段只调用对应的 subagent，不跨阶段调用
 - 启动 subagent 前先发通知，让用户知道哪个 agent 即将工作
-- reviewer 签收后若 review 文档带「📌 ADR 候选」标记，主 agent 自动启动 adr agent 生成草稿（属 review 尾部延伸，不算跨阶段）
 
 ## 四、Plan 状态生命周期
 
 ```
-规划中 → 实施中 → review 中 → 已完成 → 归档
+规划中 → 实施中 → review 中 → 已完成
                  ↑          │
                  │  review 打回
                  └──────────┘
@@ -76,15 +74,7 @@
 | review 中 | reviewer | 实施完成，等待或正在 review |
 | review 打回 | reviewer（发现 P0/P1） | 需回去修复 |
 | 已完成 | reviewer（签收通过） | 所有 P0/P1 问题已关闭 |
-| 已废弃 | 用户 | 需求砍掉或方向全错，不再推进；plan 留在原处或归档，不删文件 |
-| 归档 | reviewer（签收后顺手） | plan+review 移到 `archive/yyyy_MM/`，根目录只留进行中的 |
-
-**归档规则**：
-- 归档时机：reviewer 签收"已完成"后，把 plan + 对应 review 移到 `plans/archive/yyyy_MM/` 与 `reviews/archive/yyyy_MM/`（按签收月份）
-- 根目录：只放进行中的（规划中 / 实施中 / review 中），已完成的不留根目录
-- 路径引用：plan/review 互引**只写文件名**，不写相对路径，归档后靠 grep 定位，引用永不失效
-- 找回：归档文件已进 git，`git show <commit>:plans/archive/yyyy_MM/plan-xxx.md` 可找回
-- 索引：`plans/INDEX.md` 维护全量（含归档）一行一 plan，reviewer 签收归档时同步更新索引
+| 已废弃 | 用户 | 需求砍掉或方向全错，不再推进；plan 留在原处，不删文件 |
 
 ## 五、工作流触发规则
 
@@ -95,7 +85,6 @@
 | 执行 plan、implement it all | annotater（干净度校验+清理）→ coder |
 | 修复 review 打回问题 | coder（修复模式） |
 | 审核、review 收尾、验收 | reviewer |
-| 记录架构决策、生成 ADR、提炼技术选型 | adr（review 尾部延伸） |
 
 ## 六、上下文管理
 
@@ -111,24 +100,13 @@ plans/
 ├── research/                          # 调研文档
 │   ├── research-{功能名}-v{版本号}.md     # 与 plan 绑定（有开发 plan）
 │   └── research-{功能名}.md          # 想法/探索阶段（无 plan）
-├── plan-{功能名}-v{版本号}.md             # 计划文档（进行中）
-├── archive/                           # 归档目录（按签收月份）
-│   └── yyyy_MM/
-│       └── plan-{功能名}-v{版本号}.md
-├── INDEX.md                           # 全量索引（含归档，签收归档时同步）
+├── plan-{功能名}-v{版本号}.md             # 计划文档
 └── template/                          # 模板目录
 
 reviews/
 ├── review-{功能名}-v{版本号}.md           # 功能收尾（必须）
 ├── code-review-{功能名}-v{版本号}.md      # 代码审查（按需）
-├── archive/                           # 归档目录（按签收月份）
-│   └── yyyy_MM/
-│       └── review-{功能名}-v{版本号}.md
 └── template/                          # 模板目录
-
-docs/adr/                              # 架构决策记录（按需创建）
-├── README.md                          # ADR 索引
-└── {编号}-{短标题}.md                 # ADR 文档
 ```
 
 ## 八、命名规范

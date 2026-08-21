@@ -29,7 +29,6 @@
 | **annotater** | subagent | 继承 primary | 编辑+禁止 bash | 批注审查计划，推动完善 |
 | **coder** | subagent | 继承 primary | 读写+执行 | 按 plan 逐项实施代码 |
 | **reviewer** | subagent | 继承 primary | 读写+执行 | 逐项验收，创建 review 文档 |
-| **adr** | subagent | 继承 primary | 读写+禁止 bash | 提炼架构决策，生成 ADR 草稿 |
 | **image-reader** | subagent | 需用户配置视觉模型 | 只读+禁止 bash | 读取分析图片，UI 截图分析、OCR、差异比对 |
 | **explore** | 内置 | 继承 primary | 只读 | 快速搜索代码库 |
 | **general** | 内置 | 继承 primary | 读写+执行 | 通用多步骤任务 |
@@ -308,19 +307,9 @@ Plan 必须包含的章节及约束详见 `planner.md`。
    │                  修复后重新 review
    │
    └── P0/P1 已关闭 → 签收（Plan 状态：已完成）
-                       经验沉淀 → MEMORY.md
-                       ↓
-                       ADR 候选判断（自动）
-                       │  达标 → review 文档标记「📌 ADR 候选」
-                       │         主 agent 读到标记 → 自动启动 adr agent
-                       │  不达标 → 跳过
-                       ↓
-                       归档（签收后顺手）
-                       │  plan + review 移到 archive/yyyy_MM/
-                       │  更新 plans/INDEX.md
-                       │  Plan 状态：归档
-                       ↓
-                       ADR 候选达标时 → 主 agent 启动 adr agent 生成草稿
+                        经验沉淀 → MEMORY.md
+                        ↓
+                        完成，收工
 ```
 
 问题分级、签收条件、双向同步、约束详见 `reviewer.md`。
@@ -390,77 +379,12 @@ Plan 必须包含的章节及约束详见 `planner.md`。
 |------|--------|
 | 并行调研 | `同时调研 News 模块和 Profile 模块的数据层实现` |
 | 复杂任务 | `把这三个模块的日志都迁移到 os.Logger，输出对比报告` |
-| 多步骤操作 | `清理 plans/ 下已完成的 plan，归档到 reviews/，输出摘要` |
+| 多步骤操作 | `汇总 plans/ 下所有 plan 的状态，输出清单` |
 | 批量处理 | `给这三个文件都加上 MARK 分段注释` |
 
 ---
 
-## 九、ADR Agent — 架构决策记录
-
-### 触发方式
-
-- **自动触发**：reviewer 签收后若 review 文档带「📌 ADR 候选」标记，主 agent 自动启动本 agent
-- 用户要求记录架构决策、生成 ADR、提炼技术选型、归档架构权衡时触发
-- plan 的「设计决策」章节或 review 的「经验总结」中沉淀了架构级结论时
-
-### 不要触发
-
-- 代码实施、plan 编写、批注审查、review 收尾、日常 bug 记录
-
-### 工作逻辑
-
-```
-收集来源（plan / review / 代码 / 对话）
-   │
-   ▼
-架构显著性筛选
-   │  达标 → 继续
-   │  不达标 → 劝退，建议去处（MEMORY.md / review / skill）
-   │
-   ▼
-核对代码事实（Xcode MCP）
-   │  查 MEMORY.md 与已有 ADR 避免重复
-   │
-   ▼
-编号 + 填充模板
-   │  docs/adr/{编号}-{短标题}.md
-   │  必含：背景、决策、备选方案、影响、关联
-   │
-   ▼
-维护索引 + 起草取代 ADR（若需）
-   │  更新 docs/adr/README.md
-   │  若取代旧 ADR：新 ADR 状态 Proposed，关联注明 Supersedes ADR-XXXX（旧 ADR 暂不动）
-   │
-   ▼
-完成（状态默认 Proposed，待用户确认；取代场景同此，需二次确认后再 Accepted）
-   │
-   ▼（用户确认后，若为取代）
-旧 ADR 状态改 Superseded by ADR-{新编号}，正文顶部加引用
-```
-
-### ADR 状态生命周期
-
-```
-Proposed → Accepted → (Deprecated | Superseded by ADR-XXXX)
-```
-
-> ADR 一旦 Accepted 即为历史快照，正文不可改，变更通过新 ADR 取代。
-
-### 提示词示例
-
-| 场景 | 提示词 |
-|------|--------|
-| 从 plan 提炼 | `从 plans/plan-xxx-v1.md 的设计决策章节提炼 ADR` |
-| 记录选型 | `记录「选用 GRDB 作为本地数据库」这个架构决策` |
-| 从 review 沉淀 | `把 review-xxx-v1 经验总结里的架构结论固化为 ADR` |
-| 标记取代 | `新增 ADR 取代 ADR-0003，说明改用 URouter 的原因` |
-| 主动挖掘 | `扫描 MEMORY.md 和近期 review，看有没有值得固化为 ADR 的架构决策` |
-
-约束详见 `adr.md`。
-
----
-
-## 十、Image Reader Agent — 图片读取分析
+## 九、Image Reader Agent — 图片读取分析
 
 ### 触发方式
 
@@ -519,7 +443,7 @@ model: <provider/model-id>
 
 ---
 
-## 十一、端到端流程提示词示例
+## 十、端到端流程提示词示例
 
 以「搜索历史」功能为例，展示从调研到签收的完整提示词：
 
