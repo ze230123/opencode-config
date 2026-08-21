@@ -69,6 +69,116 @@ for f in "${SCRIPT_DIR}/agents/"*.md; do
   [ -f "$f" ] && cp "$f" "${TARGET}/.opencode/agents/" && echo "  复制 agents/$(basename "$f")"
 done
 
+# image-reader 视觉模型配置（从全局配置读取模型列表，交互选择后注入 frontmatter）
+IMAGE_READER_MD="${TARGET}/.opencode/agents/image-reader.md"
+if [ "${ALL_SKILLS}" = "1" ]; then
+  echo "  image-reader 模型配置跳过（非交互模式，继承 primary 模型）"
+else
+  GLOBAL_CFG=""
+  for cfg in ~/.config/opencode/opencode.json ~/.config/opencode/opencode.jsonc; do
+    [ -f "$cfg" ] && GLOBAL_CFG="$cfg" && break
+  done
+  if [ -n "$GLOBAL_CFG" ]; then
+    MODELS=$(python3 - "$GLOBAL_CFG" <<'PYEOF' 2>/dev/null || true
+import json, re, sys
+raw = open(sys.argv[1]).read()
+try:
+    cfg = json.loads(raw)
+except json.JSONDecodeError:
+    def _strip(s):
+        out=[]; i=0; st=False; esc=False
+        while i < len(s):
+            c = s[i]
+            if st:
+                if esc: esc=False
+                elif c == '\\': esc=True
+                elif c == '"': st=False
+                out.append(c); i+=1; continue
+            if c == '"': st=True; out.append(c); i+=1; continue
+            if c == '/' and i+1 < len(s):
+                if s[i+1] == '/':
+                    while i < len(s) and s[i] != '\n': i+=1
+                    continue
+                if s[i+1] == '*':
+                    i+=2
+                    while i+1 < len(s) and not (s[i]=='*' and s[i+1]=='/'): i+=1
+                    i+=2; continue
+            out.append(c); i+=1
+        return ''.join(out)
+    cfg = json.loads(_strip(raw))
+out = []
+for k in ('model', 'small_model'):
+    v = cfg.get(k)
+    if isinstance(v, str) and v:
+        out.append((v, v, 0))
+for pid, pcfg in (cfg.get('provider') or {}).items():
+    for mid, m in ((pcfg or {}).get('models') or {}).items():
+        name = (m or {}).get('name') or mid
+        inp = ((m or {}).get('modalities') or {}).get('input') or []
+        out.append((f'{pid}/{mid}', name, 1 if 'image' in inp else 0))
+seen = set()
+for i, n, v in out:
+    if i in seen: continue
+    seen.add(i)
+    print(f'{i}\t{n}\t{v}')
+PYEOF
+)
+  else
+    MODELS=""
+  fi
+  echo ""
+  echo "==> image-reader 视觉模型配置"
+  if [ -n "$MODELS" ]; then
+    MODEL_IDS=()
+    i=0
+    while IFS=$'\t' read -r id name vis; do
+      [ -z "$id" ] && continue
+      MODEL_IDS+=("$id")
+      i=$((i+1))
+      tag=""
+      [ "$vis" = "1" ] && tag="  [视觉]"
+      printf "  [%d] %-42s %s%s\n" "$i" "$id" "$name" "$tag"
+    done <<< "$MODELS"
+    echo "  （输入序号选择，建议选 [视觉] 标注的；留空=跳过，继承 primary 模型）"
+    read -p "  选择: " sel </dev/tty
+    if [ -n "$sel" ]; then
+      case "$sel" in
+        *[!0-9]*) echo "  忽略无效输入: $sel" ;;
+        *)
+          if [ "$sel" -ge 1 ] 2>/dev/null && [ "$sel" -le "${#MODEL_IDS[@]}" ] 2>/dev/null; then
+            CHOSEN_MODEL="${MODEL_IDS[$((sel-1))]}"
+            python3 - "${IMAGE_READER_MD}" "${CHOSEN_MODEL}" <<'PYEOF' 2>/dev/null || true
+import re, sys
+p, mid = sys.argv[1], sys.argv[2]
+s = open(p).read()
+fm = re.compile(r'(\A---\n)(.*?)(\n---)', re.S)
+def repl(m):
+    head, body, tail = m.group(1), m.group(2), m.group(3)
+    if re.search(r'^model:', body, re.M):
+        body = re.sub(r'^model:.*$', 'model: ' + mid, body, flags=re.M)
+    elif re.search(r'^mode: subagent$', body, re.M):
+        body = re.sub(r'(^mode: subagent$)', r'\1\nmodel: ' + mid, body, count=1, flags=re.M)
+    else:
+        body = body + '\nmodel: ' + mid
+    return head + body + tail
+s = fm.sub(repl, s, count=1)
+open(p, 'w').write(s)
+PYEOF
+            echo "  image-reader model: ${CHOSEN_MODEL}"
+          else
+            echo "  序号超出范围，跳过"
+          fi
+          ;;
+      esac
+    else
+      echo "  image-reader 未配置 model（继承 primary）"
+    fi
+  else
+    echo "  未读取到全局配置中的模型（~/.config/opencode/opencode.json）"
+    echo "  跳过——image-reader 将继承 primary 模型（需该模型支持视觉，否则手动配置 model）"
+  fi
+fi
+
 # .opencode/agents-guide.md
 [ -f "${SCRIPT_DIR}/agents-guide.md" ] && cp "${SCRIPT_DIR}/agents-guide.md" "${TARGET}/.opencode/" && echo "  复制 agents-guide.md"
 

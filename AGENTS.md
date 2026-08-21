@@ -28,6 +28,7 @@
 - **Skill 每个目录只分发 `SKILL.md` 一个文件**——`init.sh` 硬编码只 copy `SKILL.md`。在 skill 目录里加其他文件不会分发到目标项目。
 - **改 skill/agent 名 = 删旧建新**：`init.sh` 会自动清理目标里源已不存在的旧文件，目标项目内对旧文件的本地修改会丢失。
 - 远程安装（curl）也走同一个 `init.sh`（临时克隆后执行），逻辑一致。
+- **image-reader.md 的 `model` 字段由 `init.sh` 交互注入**：`agents/*.md` 复制后，`init.sh` 从全局配置 `~/.config/opencode/opencode.json` 读取模型列表（`provider.*.models` + 顶层 `model`/`small_model`），交互让用户选择并按 `modalities.input` 是否含 `image` 标注 `[视觉]`，把 `model:` 注入目标项目 `image-reader.md` frontmatter（幂等，已有则替换）。`--all-skills` 非交互模式跳过，继承 primary。源仓库 `agents/image-reader.md` 不含 `model` 字段。
 
 ## 目录职责
 
