@@ -472,7 +472,7 @@ Proposed → Accepted → (Deprecated | Superseded by ADR-XXXX)
 
 ### 模型配置
 
-> **必须配置支持视觉的模型才能正常工作。** 在项目或全局配置中为 `image-reader` agent 添加 `model` 字段：
+> **必须配置支持视觉的模型才能正常工作。** 子代理默认继承调用它的 primary agent 模型，若该模型不支持视觉则本 agent 无法工作，需在项目或全局配置中显式指定 `model`：
 
 ```yaml
 # .opencode/agents/image-reader.md 或 ~/.config/opencode/agents/image-reader.md
@@ -488,18 +488,24 @@ model: <provider/model-id>
    │
    ▼
 定位图片（支持 PNG / JPEG / WebP / GIF / HEIC / BMP）
+   │  路径为目录 → 列出供选择；批量 → 逐张读取
+   │
+   ▼
+用 Read 工具读取图片（作为附件返回）
+   │  失败 → 按失败处理分支（模型不支持视觉 / 格式不支持 / 路径不存在 / 损坏）
    │
    ▼
 按用户意图选择分析维度
    ├── 内容描述：描述图片中的主体、场景、元素布局
    ├── UI 分析：组件识别、布局结构、交互元素
    ├── 文字提取：OCR 提取图片中的文字
-   ├── 差异比对：对比两张图片的变更点
-   └── 颜色分析：提取主色调、配色方案
+   └── 差异比对：对比两张图片的变更点（输出 before → after → 说明 表）
    │
    ▼
-结构化输出分析结果
+结构化 markdown 返回主 agent（不写文件，主 agent 只接摘要）
 ```
+
+> 精确取色与配色分析请用专业设计工具，本 agent 不做颜色维度分析（LLM 看图估色不准）。
 
 ### 提示词示例
 
@@ -509,7 +515,6 @@ model: <provider/model-id>
 | UI 分析 | `分析这张 UI 截图的设计布局和组件` |
 | 文字提取 | `提取这张截图里的所有文字` |
 | 差异比对 | `对比 before.png 和 after.png 的差异` |
-| 颜色分析 | `分析这张设计稿的配色方案` |
 | 批量分析 | `分析 Screenshots/ 目录下所有截图` |
 
 ---
