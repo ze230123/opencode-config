@@ -120,6 +120,14 @@ for skill_dir in "${REPO_DIR}/skills/"*/; do
     fail "metadata.version 缺失"
   fi
 
+  # 1.11b metadata.scope（core = 每个 plan 必须，domain = 按需）
+  fm_scope=$(echo "$FM" | grep 'scope:' | sed 's/.*scope: *//' | tr -d ' \r')
+  case "$fm_scope" in
+    core|domain) pass "metadata.scope: ${fm_scope}" ;;
+    "") fail "metadata.scope 缺失（core / domain）" ;;
+    *) fail "metadata.scope 非法 (${fm_scope})，须为 core 或 domain" ;;
+  esac
+
   # 1.12 测试目录存在
   test_dir="${skill_dir}tests"
   if [ -d "${test_dir}/positive" ] && [ -d "${test_dir}/negative" ] && [ -d "${test_dir}/regression" ]; then
@@ -282,6 +290,13 @@ for tmpl_file in "${REPO_DIR}/work/template/"*.md; do
         fail "缺少测试环境章节（target / 命令 / 设备）"
       fi
 
+      # 3.6c Skill 清单不得写死具体 skill（规划时按需确定）
+      if grep -qE '^\| `\.opencode/skills/[a-z0-9-]+/SKILL\.md`' "$tmpl_file"; then
+        fail "Skill 调用要求写死了具体 skill，应由 planner 规划时枚举 .opencode/skills/ 后确定"
+      else
+        pass "Skill 清单未写死（规划时按需填写）"
+      fi
+
       # 3.7 文件变更清单支持删除
       if grep -q '| 删除 |' "$tmpl_file"; then
         pass "文件变更清单含删除项"
@@ -384,7 +399,7 @@ if [ -s "${REF_DIR}/skills.txt" ]; then
     fi
   done < "${REF_DIR}/skills.txt"
 else
-  warn "未找到 skill 引用"
+  pass "未写死具体 skill 路径（由 planner 按 .opencode/skills/ 目录枚举）"
 fi
 
 # 4.2 引用的模板必须存在
@@ -484,6 +499,13 @@ check_contains "workflow.md" "测试责任" "workflow 定义测试责任"
 check_contains "work/template/plan_template_swift_feature.md" "测试环境" "feature 模板含测试环境"
 check_contains "work/template/plan_template_swift_refactor.md" "测试环境" "refactor 模板含测试环境"
 check_contains "work/template/review_template.md" "对应用例" "review 模板含用例覆盖判定"
+check_contains "work/template/plan_template_swift_feature.md" ".opencode/skills/" "feature 模板含 skill 路径占位"
+check_contains "work/template/plan_template_swift_refactor.md" ".opencode/skills/" "refactor 模板含 skill 路径占位"
+check_contains "agents/planner.md" ".opencode/skills/" "planner 按目录枚举 skill"
+check_contains "agents/planner.md" "metadata.scope" "planner 按 metadata.scope 判定必须性"
+check_contains "work/template/plan_template_swift_feature.md" "metadata.scope" "feature 模板说明 scope 判定"
+check_contains "work/template/plan_template_swift_refactor.md" "metadata.scope" "refactor 模板说明 scope 判定"
+check_contains "init.sh" "SKILL_SCOPES" "init.sh 按 scope 强制安装 core"
 
 # ============================================================
 # 结果汇总

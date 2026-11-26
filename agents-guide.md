@@ -243,7 +243,7 @@ P1 后续 plan：创建 work/active/{模块}/{功能}-followup/plan-v1.0.0.md
 ```
 
 > 状态分流表（含 review 打回修复模式：先升修订号新文件再修复）、实施原则、约束详见 `.opencode/agents/coder.md`。
-> 单测由 coder 随实现写，不留到 review 阶段补；项目无 test target 时按 plan 的降级方案执行并在报告注明。
+> 单测由 coder 随实现写，不留到 review 阶段补；测试代码写法遵循 `testing-standards` skill；项目无 test target 时按 plan 的降级方案执行并在报告注明。
 
 ### 提示词示例
 

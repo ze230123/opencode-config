@@ -13,22 +13,25 @@
 
 ## 一、Skill 调用要求
 
-> Skill **只在计划实施阶段加载**，规划阶段不加载。批注完成、收到「执行」指令后必须加载以下 Skill。
+> Skill **只在计划实施阶段加载**，规划阶段不加载。批注完成、收到「执行」指令后，coder 必须加载本章声明的 Skill。
+>
+> **本章在写 plan 时按需求确定，不预设固定清单**：先枚举项目 `.opencode/skills/` 下实际存在的 skill（含项目自定义 skill），再判断本需求需要哪些——基础规范类默认「必须」，日志/路由/网络等按改动面「按需」。不存在的 skill 禁止写，不适用就不写。
+>
+> 必须性以各 skill 的 `metadata.scope` 为准：`core` = 必须，`domain` = 按需；未标注按 `domain` 处理。
 
 | Skill | 必须性 | 调用时机 | 用途 |
 |-------|--------|----------|------|
-| `.opencode/skills/coding-standards/SKILL.md` | **必须** | 实施前（仅一次） | 注释规约、MARK 分段、SwiftLint 规则、UI 布局规范 |
-| `.opencode/skills/naming-conventions/SKILL.md` | **必须** | 实施前（仅一次） | 类/协议/常量命名、命名空间、资源命名 |
-| `.opencode/skills/os-logger/SKILL.md` | 按需 | 涉及日志记录时 | os.Logger 使用、subsystem/category 设计 |
-| `.opencode/skills/urouter/SKILL.md` | 按需 | 新增路由、实现 Routable、拦截器开发时 | 路由注册、跳转、Port 权限、参数传递 |
-| `.opencode/skills/network/SKILL.md` | 按需 | 新增网络接口、API 定义、缓存配置时 | ApiType 协议化接口、响应/错误模型、缓存策略 |
+| `.opencode/skills/{{skill-名}}/SKILL.md` | 必须（core）/ 按需（domain） | 实施前（仅一次）/ {{触发条件}} | {{本需求要解决什么}} |
 
-> 只声明仓库里实际存在的 skill；项目自定义 skill 请按实际路径补充，避免 coder 加载不存在的文件。
+> 每行填一个本次实际要加载的 skill；路径以项目 `.opencode/skills/` 下的真实目录为准。
 
-> **重要：实施前必须加载 Skill**，确保注释、命名规范落实到每一行代码
+> **重要：实施前必须加载 Skill**，确保规范落实到每一行代码
 
 **规划阶段自校验**（规划完成后逐项确认，不强制加载 Skill）：
 
+- [ ] 已枚举 `.opencode/skills/`，声明的 skill 均存在且路径正确
+- [ ] 基础规范类 skill 已声明为必须
+- [ ] 本次涉及的专项（日志/路由/网络等）已按需声明，无遗漏
 - [ ] 新建文件目录符合标准模块结构
 - [ ] 类/协议命名采用 UpperCamelCase，属性/方法采用 lowerCamelCase
 - [ ] 类文件按 subviews → 属性 → LifeCycle → 方法 → DataSource/Delegate 顺序组织
@@ -38,8 +41,7 @@
 
 **实施前检查清单**（开始写代码前必须确认）：
 
-- [ ] 已加载 coding-standards skill
-- [ ] 已加载 naming-conventions skill
+- [ ] 已按本章声明逐个加载 Skill（必须项全部加载，按需项按触发条件加载）
 - [ ] 确认公开 API（public/open 类、协议及公开成员）加 `///`，内容非复述类型/名称
 - [ ] 确认重构时注释随代码动（代码删改→注释同步删改，无孤儿注释；历史决策注释保留原因）
 

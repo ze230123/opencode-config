@@ -5,6 +5,7 @@ license: MIT
 metadata:
   author: youzy
   version: "2.1.0"
+  scope: domain
 ---
 
 # os.Logger 使用指南

@@ -5,6 +5,7 @@ license: MIT
 metadata:
   author: youzy
   version: "1.2.0"
+  scope: domain
 ---
 
 # iOS 网络层架构与使用规范

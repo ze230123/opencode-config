@@ -45,12 +45,10 @@ mode: subagent
 
 ## Plan 必须包含
 
-1. **Skill 调用要求**（一、Skill 调用要求）— 列出实施时需加载的 skill：
-    - `coding-standards` — 默认必选
-    - `naming-conventions` — 新增类/协议/常量/资源时必选
-    - `os-logger` — 涉及日志记录时必选
-    - `urouter` — 新增路由、实现 Routable、拦截器开发时必选
-    - `network` — 新增网络接口、API 定义、缓存配置、拦截器开发时必选
+1. **Skill 调用要求** — 规划时枚举项目 `.opencode/skills/` 下实际存在的 skill（含项目自定义 skill），按本需求确定本次要加载哪些：
+    - 必须性读各 `SKILL.md` 的 `metadata.scope`：`core` = 必须，`domain` = 按需；未标注按 `domain`，项目自定义基础规范可标 `core`
+    - 基础规范类（core）每个 plan 都声明；专项（domain）按改动面声明（日志、路由、网络/缓存等）
+    - 写明真实路径、调用时机、本次用途；不存在的 skill 禁止写，不适用就不写
 2. **需求背景** — 背景、功能需求、非功能需求
 3. **技术方案** — 架构、目录结构、数据模型、核心流程、设计决策
 4. **UI 设计**（如适用）— 页面结构、交互说明

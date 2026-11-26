@@ -5,6 +5,7 @@ license: MIT
 metadata:
   author: youzy
   version: "2.1.0"
+  scope: domain
 ---
 
 # URouter 路由框架使用及命名规范

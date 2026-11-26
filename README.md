@@ -32,7 +32,7 @@ git pull
 |----------|------|
 | `workflow.md` | 工作流约束（核心原则、协作流程、职责边界、上下文管理） |
 | `agents/` | 自定义 Agent（planner, annotater, coder, reviewer, image-reader） |
-| `skills/` | Skill 定义（coding-standards, naming-conventions, os-logger, urouter, network） |
+| `skills/` | Skill 定义（coding-standards, naming-conventions, testing-standards, os-logger, urouter, network） |
 | `work/template/` | 模板（Swift Feature / Swift Refactor 计划、Research 调研、功能收尾 Review、代码审查、测试报告） |
 | `work/README.md` | 工作目录 + `tmp/` 临时目录约定说明 |
 | `MEMORY.example.md` | 团队经验库示例（首次安装生成项目根 `MEMORY.md`） |
@@ -44,7 +44,7 @@ git pull
 
 - 复制 `workflow.md` 到项目 `.opencode/workflow.md`（工作流约束）
 - 复制 Agent、Skill 到项目 `.opencode/` 目录；复制模板到项目 `work/template/`，复制工作目录说明到 `work/README.md`
-- `coding-standards`、`naming-conventions` 被 plan 模板标记为「必须」，即使交互选择中未勾选也会强制安装，避免 coder 加载不到
+- 基础规范 skill（`metadata.scope: core`）强制安装：plan 只声明本次需要的 skill，但 core 是每条实施的底线，避免 planner 声明后 coder 加载不到
 - 幂等配置目标项目 `.gitignore`：追加 `tmp/`（临时文件）、`PROFILE.md`（个人配置，不共享）、`opencode.json*.bak`（配置备份）
 - 自动清理目标项目中旧版的 `plans/template/`、`reviews/template/`（模板已并入 `work/template/`；`plans/`、`reviews/` 下的历史文档保留，需手动迁移到 `work/active/{模块名}/{功能名}/`）
 - 交互式为 `image-reader` 选择视觉模型：从 V2 全局配置 `providers.*.models` 读取，按 `capabilities.input` 标注 `[视觉]` 后注入 frontmatter；`--all-skills` 或无 tty 时跳过（继承 primary）

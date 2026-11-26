@@ -5,6 +5,7 @@ license: MIT
 metadata:
   author: youzy
   version: "2.2.0"
+  scope: core
 ---
 
 # iOS / Swift 编码规范

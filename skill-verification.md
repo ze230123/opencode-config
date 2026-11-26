@@ -106,6 +106,7 @@ metadata:
 | `license` | 必须存在 |
 | `metadata.author` | 必须存在 |
 | `metadata.version` | 必须存在 |
+| `metadata.scope` | 必须存在：`core` = 每个 plan 必须声明，`domain` = 按需；缺省按 `domain` |
 | `name` 格式 | 小写字母、数字和 `-` |
 
 示例：
@@ -316,7 +317,7 @@ Positive / Negative / Regression
 
 **批量验证所有 Skill：**
 
-> 依次加载每个 Skill（coding-standards、naming-conventions、network、os-logger、urouter），读取其 `tests/positive/` 和 `tests/negative/` 下所有测试用例，逐一执行并判定 PASS/FAIL，最后汇总输出所有 Skill 的测试报告。
+> 依次加载每个 Skill（coding-standards、naming-conventions、testing-standards、network、os-logger、urouter），读取其 `tests/positive/` 和 `tests/negative/` 下所有测试用例，逐一执行并判定 PASS/FAIL，最后汇总输出所有 Skill 的测试报告。
 
 **快速单用例验证：**
 

@@ -475,13 +475,18 @@ mkdir -p "${OPENCODE_DIR}/skills"
 
 SKILL_NAMES=()
 SKILL_SUMMARIES=()
+SKILL_SCOPES=()
 for d in "${SCRIPT_DIR}/skills/"*/; do
   [ -d "$d" ] || continue
   name="$(basename "$d")"
   summary="$(awk -F'"' '/^description:/{print $2; exit}' "${d}SKILL.md" 2>/dev/null | awk -F'。' '{print $1}')"
   if [ -z "$summary" ]; then summary="(无描述)"; fi
+  # metadata.scope: core = 每个 plan 必须声明（强制安装）；domain = 按需（默认）
+  scope="$(awk -F': *' '/^  scope:/{print $2; exit}' "${d}SKILL.md" 2>/dev/null | tr -d ' \r')"
+  if [ -z "$scope" ]; then scope="domain"; fi
   SKILL_NAMES+=("$name")
   SKILL_SUMMARIES+=("$summary")
+  SKILL_SCOPES+=("$scope")
 done
 
 SELECTED_STR=""
@@ -493,7 +498,9 @@ else
   echo "  （输入序号，逗号或空格分隔，如 1,3,5；留空=全部安装）"
   n=${#SKILL_NAMES[@]}
   for i in "${!SKILL_NAMES[@]}"; do
-    printf "  [%d] %-22s %s\n" "$((i+1))" "${SKILL_NAMES[$i]}" "${SKILL_SUMMARIES[$i]}"
+    marker=""
+    if [ "${SKILL_SCOPES[$i]}" = "core" ]; then marker="[必须]"; fi
+    printf "  [%d] %-22s %-8s %s\n" "$((i+1))" "${SKILL_NAMES[$i]}" "$marker" "${SKILL_SUMMARIES[$i]}"
   done
   read -p "  选择: " selection </dev/tty || true
   if [ -z "$selection" ]; then
@@ -516,17 +523,17 @@ else
 fi
 SELECTED_STR=" ${SELECTED_STR} "
 
-# plan 模板标记为「必须」的两个 skill 强制安装，避免 plan 要求加载但文件不存在
-for mandatory in coding-standards naming-conventions; do
-  if [ -d "${SCRIPT_DIR}/skills/${mandatory}" ]; then
-    case "${SELECTED_STR}" in
-      *" ${mandatory} "*) ;;
-      *)
-        SELECTED_STR="${SELECTED_STR}${mandatory} "
-        echo "  强制安装 skills/${mandatory}（plan 模板要求）"
-        ;;
-    esac
-  fi
+# 基础规范 skill（SKILL.md metadata.scope: core）强制安装：plan 只声明本次需要的 skill，但 core 是每条实施的底线
+for i in "${!SKILL_NAMES[@]}"; do
+  [ "${SKILL_SCOPES[$i]}" = "core" ] || continue
+  mandatory="${SKILL_NAMES[$i]}"
+  case "${SELECTED_STR}" in
+    *" ${mandatory} "*) ;;
+    *)
+      SELECTED_STR="${SELECTED_STR}${mandatory} "
+      echo "  强制安装 skills/${mandatory}（scope: core，必装）"
+      ;;
+  esac
 done
 
 # 只安装选中的 skill；未选中的保留不动

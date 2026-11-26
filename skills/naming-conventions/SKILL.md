@@ -5,6 +5,7 @@ license: MIT
 metadata:
   author: youzy
   version: "1.1.0"
+  scope: core
 ---
 
 # iOS / Swift 命名规范

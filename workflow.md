@@ -95,10 +95,12 @@
 | 角色 | 责任 |
 |------|------|
 | planner | 用 `xcodebuild -list` 或查找 `*Tests` target 探测测试环境；在 plan 写明测试 target、执行命令、用例清单与测试文件路径；无 test target 时写明降级方案与风险 |
-| coder | 每个 Step 实现后同步补/更新单测，`xcodebuild test` 通过才标记完成；无环境按 plan 降级并在实施报告注明 |
+| coder | 每个 Step 实现后同步补/更新单测（测试写法遵循 `testing-standards` skill），`xcodebuild test` 通过才标记完成；无环境按 plan 降级并在实施报告注明 |
 | reviewer | 按 plan 命令执行测试，抽查用例是否覆盖变更逻辑；缺失或凑数用例记 🟠 P1 回 coder，不代写测试 |
 
 > **测试范围基线**：必测——数据模型/编解码、ViewModel/Service/业务规则、纯函数工具、持久化与缓存、错误与边界分支；可不写单测——纯布局/动画、系统 API 薄封装、第三方 SDK 直调（需协议隔离后测适配层）。
+
+**Skill 分级**：以各 `SKILL.md` 的 `metadata.scope` 为准——`core`（基础规范）每个 plan 必须声明，`domain`（专项）按改动面按需；未标注视为 `domain`。planner 写 plan 时枚举 `.opencode/skills/` 读取该字段，不写死清单。
 
 **主 Agent 规则：**
 - **先澄清后动手**：收到需求先按「三、需求澄清与通道判定」执行，不清晰就集中追问，禁止脑补需求直接进流程

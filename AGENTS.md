@@ -17,7 +17,7 @@
 | `workflow.md` | `.opencode/workflow.md` | 总是覆盖 |
 | `agents/*.md` | `.opencode/agents/*.md` | 总是覆盖；源中已删除的旧文件按 manifest 清理，项目自定义 agent 保留 |
 | `agents-guide.md` | `.opencode/agents-guide.md` | 总是覆盖 |
-| `skills/<name>/SKILL.md` | `.opencode/skills/<name>/SKILL.md` | 安装时可选择；选中的覆盖，未选中的保留；`coding-standards` / `naming-conventions` 强制安装；源已删除的目录按 manifest 清理，项目自定义 skill 保留 |
+| `skills/<name>/SKILL.md` | `.opencode/skills/<name>/SKILL.md` | 安装时可选择；选中的覆盖，未选中的保留；`coding-standards` / `naming-conventions` / `testing-standards` 强制安装；源已删除的目录按 manifest 清理，项目自定义 skill 保留 |
 | `work/template/*.md` | `work/template/*.md` | 总是覆盖；源已删除的旧模板按 manifest 清理，项目自定义模板保留；同时自动清理目标中旧版 `plans/template/`、`reviews/template/`（`plans/`、`reviews/` 下的历史文档保留，提示用户手动迁移） |
 | `work/README.md` | `work/README.md` | 总是覆盖（工作目录 + `tmp/` 约定的人读说明） |
 | 目标 `.gitignore` | 目标项目根 | 幂等追加 `tmp/`、`PROFILE.md`、`opencode.json*.bak`（已存在则不动），不删除任何内容 |
@@ -55,7 +55,7 @@
 
 - **不要“纠正” `annotater` 拼写**——这是刻意命名（见 git log 的 rename 记录），agent 文件、触发规则、文档全部引用此名。改了会全链路断裂。
 - **agent frontmatter（V2）**：`description`（含 `USE FOR` / `DO NOT USE FOR`）、`mode: subagent`、可选 `permissions` 列表（如 annotater / image-reader `{ action: shell, resource: "*", effect: deny }`）。不要用 V1 的 `permission` / `bash: deny` 写法。
-- **skill frontmatter**：`name`、`description`（含 `USE FOR` / `DO NOT USE FOR`）、`license`、`metadata.author/version`。
+- **skill frontmatter**：`name`、`description`（含 `USE FOR` / `DO NOT USE FOR`）、`license`、`metadata.author/version`、`metadata.scope`（`core` = 每个 plan 必须声明 / `domain` = 按需；缺省按 `domain`）。
 - **OpenCode 配置字段（V2）**：`providers`（不是 `provider`）、`mcp.servers`（不是顶层 `mcp.<name>`）、`capabilities.input`（不是 `modalities.input`）、`permissions`（不是 `permission`）。`init.sh` 对旧字段做兼容读取/迁移，但新代码只写 V2。
 - 内容与回复均用中文，专有名词保持英文——与现有文档一致。
 - 修改 agent / workflow 时，必须保持 **plan → annotate → code → review** 的阶段分离与 plan 状态机（主线 `规划中 → 实施中 → review 中 → 已完成`；`review 中` 经 `review 打回` 回退修复后重新 review）一致。**闭环交接必须保留**：annotater 升版返回最新 plan 路径；coder 完成把状态改 `review 中` 并交主 Agent 立即调 reviewer；reviewer 打回后主 Agent 立即调 coder；修复后再 review；P1 转后续 plan 必须先创建并记录路径。详见 `workflow.md`、`dev-workflow.md`。
