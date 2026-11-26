@@ -1,6 +1,6 @@
 ---
 name: coding-standards
-description: "iOS / Swift 编码规范。包含注释规约、代码可读性、SwiftLint 配置、UI布局规范、MARK 分段、屏幕适配。本 Skill 只定义规则（作为代码审查的规范依据），不含 Review 流程与检查表——后者见 reviewer agent 与 reviews/template/code_review_template.md。USE FOR: 代码审查（作为规范依据）、代码风格校验、SwiftLint 规则、MARK 分段、注释规范、UI布局检查。DO NOT USE FOR: 命名检查、资源命名、功能实现、架构设计、依赖管理。"
+description: "iOS / Swift 编码规范。包含注释规约、代码可读性、SwiftLint 配置、UI布局规范、MARK 分段、屏幕适配。本 Skill 只定义规则（作为代码审查的规范依据），不含 Review 流程与检查表——后者见 reviewer agent 与 work/template/code_review_template.md。USE FOR: 代码审查（作为规范依据）、代码风格校验、SwiftLint 规则、MARK 分段、注释规范、UI布局检查。DO NOT USE FOR: 命名检查、资源命名、功能实现、架构设计、依赖管理。"
 license: MIT
 metadata:
   author: youzy
@@ -13,7 +13,7 @@ metadata:
 
 ## 1. 注释规约
 
-> **重要：注释按价值密度添加（公开 API 必加、显而易见的不加、内容须补充代码无法表达的信息），注释随代码动（代码删改时配套注释同步删改、历史决策原因保留）；注释规范是代码审查必查项（检查表与严重程度判定见 `reviews/template/code_review_template.md` §五、reviewer agent）**
+> **重要：注释按价值密度添加（公开 API 必加、显而易见的不加、内容须补充代码无法表达的信息），注释随代码动（代码删改时配套注释同步删改、历史决策原因保留）；注释规范是代码审查必查项（检查表与严重程度判定见 `work/template/code_review_template.md` §五、reviewer agent）**
 
 ### 1.1 基本规则
 
@@ -150,6 +150,8 @@ enum College {
 | 数据模型属性指明类型 | — |
 | 判 nil 用 `!= nil` | 不用其他方式 |
 | 数组/字符串判空用 `isEmpty` / `!isEmpty` | 不得使用其他方法 |
+| 可选字符串判空用 `isEmptyOpt`（项目扩展） | `String?` 专用（nil 或空串均判 true）；**非 Optional 的 String 禁用**（如 `localizedDescription` 返回 String），仍用 `isEmpty` |
+| 禁用 `Dictionary(uniqueKeysWithValues:)` | key 重复必 fatal error，统一用 `Dictionary(_:uniquingKeysWith: { $1 })`（重复取后者） |
 | 可选代理/闭包直接调用 | 判空后调用冗余，nil 时什么都不会发生 |
 | 避免使用 `self` | 仅编译器要求时使用（@escaping 闭包或初始化歧义） |
 | 用 `guard` 代替 `if` 提前返回/拆包 | — |
@@ -261,6 +263,7 @@ extension ViewController {
 | 尽量使用 xib 创建 UI | 他人能直观看懂样式 |
 | 复杂布局必须使用 `UIStackView` | 减少约束数量，易于修改 |
 | 使用 `Autolayout` 布局 | 非必要不使用 frame 布局 |
+| 字体用 `UIFont.medium(of:)` 系列（UBase） | `medium(of:)` / `semibold(of:)` / `regular(of:)` / `fitMedium(of:)` / `fitRegular(of:)`，参数标签是 **`of`**；本地 `mediumOf(size:)` 未进 target 勿参考（详见 MEMORY「UIFont.medium(of:)」节） |
 
 ## 4. 其他规范
 

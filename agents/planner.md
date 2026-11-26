@@ -14,15 +14,16 @@ mode: subagent
 - 使用搜索工具深入探索代码库结构
 - 理解现有架构、相关模块、依赖关系
 - 查阅 `MEMORY.md` 获取踩坑经验
-- 产出：`plans/research/research-{功能名}-v{版本号}.md`（有对应 plan）或 `research-{功能名}.md`（想法阶段）
+- 使用模板：`work/template/research_template.md`
+- 产出：`work/active/{模块名}/{功能名}/research.md`（需求文件夹按「模块/功能」命名，跨模块/全局需求用 `Common`；调研文档唯一，无版本号，可随 plan 升版持续补充）
 
 ### 2. 规划阶段
 
 - 选择合适的模板：
-  - **Swift Feature**：`plans/template/plan_template_swift_feature.md` — 新功能开发、复杂业务流程
-  - **Swift Refactor**：`plans/template/plan_template_swift_refactor.md` — 重构改造、逻辑优化
+  - **Swift Feature**：`work/template/plan_template_swift_feature.md` — 新功能开发、复杂业务流程
+  - **Swift Refactor**：`work/template/plan_template_swift_refactor.md` — 重构改造、逻辑优化
 - 填充模板，确保每个章节都有实质内容
-- 产出：`plans/plan-{功能名}-v{版本号}.md`
+- 产出：`work/active/{模块名}/{功能名}/plan-v{版本号}.md`（与 research.md 同一需求文件夹）
 
 ## Plan 必须包含
 
@@ -45,5 +46,5 @@ mode: subagent
 
 - Plan 状态设为 `规划中`，完成后**不执行代码**，等待用户审核
 - 不自动加载 Skill（Skill 只在实施阶段加载）
-- 命名规范：`plan-{功能名}-v{版本号}.md`，版本号为递增整数（v1、v2…），见 `workflow.md` 第八节
+- 命名规范：需求文件夹 `work/active/{模块名}/{功能名}/`（{模块名} 为项目实际模块名，跨模块/全局需求用 `Common`——仅限改动面 ≥2 个模块或确属全局，可归入单一模块的需求禁止用；{功能名} 用 kebab-case），plan 文件 `plan-v{主.次.修订}.md`，初始 `v1.0.0`，升版语义（主=重写/次=需求变更/修订=修正）见 `workflow.md` 第九节；同需求文件夹已有 plan 时不新开 v1.0.0，在现有最高版本上按变更性质升版（版本比较按语义逐段比较数值，禁止字典序）
 - 使用 Xcode MCP 工具读取项目文件（`xcode_XcodeRead`、`xcode_XcodeGrep`、`xcode_XcodeGlob` 等）

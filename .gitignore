@@ -1,5 +1,8 @@
-# 临时工作区
-_work/
+# 临时工作区（图片素材等，与 work/ 结构化文档目录无关）
+tmp/
 
 # opencode 本地搜索覆盖（不分发）
 .ignore
+
+# opencode 本地使用位（非分发源，避免与 agents/ 双份入库）
+.opencode/

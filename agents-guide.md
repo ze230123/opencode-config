@@ -1,6 +1,43 @@
 # Agents 说明文档
 
 > 本文档整理项目所有 Agent 的提示词要点、触发方式与工作逻辑。
+>
+> **单一事实源约定**：各 Agent 的完整工作逻辑、约束、规则以 `.opencode/agents/*.md` 与 `.opencode/workflow.md` 为准；本文档是人类说明书，只保留总览、触发方式与提示词示例，不复述细节。发现两者不一致时，以 agent 文件为准并修正本文档。
+
+---
+
+## 零、Agent 配置体系与定位（2026-11-25 建立）
+
+> 本章是配置体系的单点总览：每个文件「应该的定位」与「改动落点」。机器执行的约束以各文件本体为准，本章只做导览。
+
+### 注入矩阵
+
+| 文件 | 定位 | 注入方式 | 改动时机 |
+|---|---|---|---|
+| `opencode.json` | 接线盒（装配清单 + MCP） | — | 增删注入项 / MCP |
+| `AGENTS.md` | 项目说明书——这是个什么项目 | OpenCode 按工作目录自动注入，本仓全部会话（含 subagent） | 项目结构 / 命令 / 路径变化 |
+| `PROFILE.md` | 人格说明书——AI 是谁、为谁服务（偏好 / 红线 / 裁决） | `opencode.json` `instructions` 强制注入 | 用户偏好 / 裁决变化 |
+| `.opencode/workflow.md` | 流程法规——活儿怎么流转（通道 / 状态 / 命名） | 同上强制注入 | 流程变化 |
+| `.opencode/agents/*.md` | 岗位说明书——subagent 职责边界 | 各 agent 启动时加载自身定义 | 职责调整 |
+| `.opencode/skills/*/SKILL.md` | 技术规范手册——代码怎么写才对 | `skill` 工具显式按需加载 | 规范变化 |
+| `MEMORY.md` | 战例档案——踩过什么坑 | **不注入**，顶部索引 → grep 按需读 | 踩坑实时记录 |
+| `.opencode/agents-guide.md`（本章） | 新人教材——团队怎么用这套体系 | **不注入**，纯人读 | 体系变化时同步 |
+
+分层逻辑：**注入层**（AGENTS + PROFILE + workflow，低频变化、每会话固定 ~400 行）→ **按需层**（skills + MEMORY，用了才花 token）→ **文档层**（agents-guide / docs / README，agent 不读）。
+
+### 改动落点判别树
+
+| 要加的东西 | 落点 |
+|---|---|
+| 任意 iOS 项目适用的规范 | skill 通用区 |
+| 本项目的实测值 / 惯例结论 | skill「项目版值」小节 |
+| 坑的机制 / 过程 / 诊断细节 | MEMORY.md（结论同时提炼进 skill，原文留档） |
+| 每个会话必须知道的项目事实 | AGENTS.md |
+| 与用户个人相关的偏好 / 红线 / 裁决 | PROFILE.md |
+| 流程 / 协作规则 | workflow.md |
+| 团队想了解 agent 体系 | 本章（只导览不复述约束） |
+
+三条设计原则：① **单一事实源**——机读约束本体在人读文档只留镜像与指路；② **人机分轨**——agent 不读的文件越少越好；③ **一个问题只有一个归属文件**——改配置按上表找位置，不重复不漂移。
 
 ---
 
@@ -8,8 +45,8 @@
 
 `.opencode/workflow.md` 是工作流约束文件，通过 `opencode.json` 的 `instructions` 注入所有 Agent 系统上下文。它定义了：
 
-- 核心原则、Agent 协作流程图、职责边界
-- Plan 状态生命周期、工作流触发规则
+- 核心原则、Agent 协作流程图（含需求澄清前置环节与直通道）、职责边界
+- 需求澄清与通道判定（主 Agent 职责）、Plan 状态生命周期、工作流触发规则
 - 上下文管理、目录结构
 
 **与 AGENTS.md 的区别：**
@@ -18,6 +55,15 @@
 - 两者不冲突：workflow.md 在 `.opencode/` 目录内，AGENTS.md 在项目根目录，各自独立
 
 **初始化流程：** `init.sh` 复制 workflow.md 到 `.opencode/` 并将其加入 `instructions`；之后 `opencode /init` 生成的 AGENTS.md 只包含项目特定内容，不会覆盖或干扰工作流约束。
+
+### 需求澄清与通道判定（主 Agent 职责）
+
+完整规则见 `.opencode/workflow.md` 第三节。要点：**先澄清**（目标/边界/验收三点判定，不清则集中追问 ≤5 问 × ≤2 轮）→ **再判通道**（轻量改动走直通道，功能/重构走 Plan 通道）；用户明确指令优先（「直接改」/「出 plan」）。
+
+| 示例场景 | 提示词 |
+|------|------|
+| 指定直通道 | `设置页标题文案改成「通用」，直接改` |
+| 指定 Plan 通道 | `这个 bug 涉及多模块，先规划再改` |
 
 ---
 
@@ -59,24 +105,10 @@ Agent 和 Skill 在全局与项目中各放一份，项目级跟随 git 团队�
 ### 工作逻辑
 
 ```
-用户需求
-   │
-   ▼
-Step 1 · 调研
-   │  搜索代码库结构、理解架构、查阅 MEMORY.md
-   │  产出：plans/research/research-{功能名}-v{版本号}.md
-   │
-   ▼
-Step 2 · 规划
-   │  选择模板（Swift Feature / Swift Refactor）
-   │  填充模板各章节
-   │  产出：plans/plan-{功能名}-v{版本号}.md
-   │
-   ▼
-完成 → 等待用户审核（不执行代码）
+调研（research 文档）→ 规划（plan 文档）→ 等待用户审核（不执行代码）
 ```
 
-Plan 必须包含的章节及约束详见 `planner.md`。
+> 完整工作流程、模板选择、Plan 必含章节、升版入口约束详见 `.opencode/agents/planner.md`；research 模板 `work/template/research_template.md`。
 
 ### 提示词示例
 
@@ -98,7 +130,7 @@ Plan 必须包含的章节及约束详见 `planner.md`。
 | 场景 | 提示词 |
 |------|--------|
 | 重构规划 | `规划日志模块重构：替换所有 print/os_log 为 os.Logger，保持现有日志点不遗漏，新增隐私标注` |
-| 带版本号 | `给 v2 版本规划：设置页增加多语言切换，支持中/英/繁体，实时切换无需重启` |
+| 带版本号 | `给 v2.0.0 版本规划：设置页增加多语言切换，支持中/英/繁体，实时切换无需重启` |
 | 只调研 | `先调研项目中日志模块的现状，输出 research 文档` |
 | 指定模板 | `用 Swift Feature 模板规划这个功能` |
 | 追加需求 | `在现有 plan 基础上，补充离线缓存的需求：无网络时展示缓存数据，恢复网络后自动同步` |
@@ -118,40 +150,11 @@ Plan 必须包含的章节及约束详见 `planner.md`。
 ### 工作逻辑
 
 ```
-读取 plan.md
-   │
-   ▼
-逐项审查（按 plan 模板章节一一对应）
-   │  一、Skill 调用要求：声明完整性、按需声明、自校验清单
-   │  二、需求背景：完整性、场景遗漏、优先级、非功能需求
-   │  三、技术方案：架构合理性、数据模型、API 接口、核心流程分支/异常、并发安全
-   │  四、UI 设计 / 实现步骤：交互完整性、步骤路径/动作/验证、顺序合理性
-   │  不修改的内容：边界清晰、是否有遗漏文件
-   │  验证要点：可量化、回归覆盖、行为变更映射
-   │  文件变更清单：路径准确性、行数估算
-   │  阶段跟踪：Step 对应行、初始状态 ⬜
-   │
-   ▼
-写入批注
-   │  在 plan.md 对应位置插入批注标记
-   │
-   ▼
-用户决策
-   │  ✅ 采纳 / ❌ 不同意 / ✏️ 调整 / ⏭️ 跳过
-   │  （内联决策 或 对话回复）
-   │
-   ▼
-处理决策 → 原地修正并清理 plan.md（由 annotater 子代理执行）
-    │
-    ├── 还有疑虑 → 继续批注（1-6 轮循环）
-    │
-    └── 没有问题 → 状态改为「实施中」，可以放手执行
-         - 采纳的修改已融入正文
-         - 批注标记和汇总章节已删除
-         - don't implement yet 内容已删除
+读取 plan → 按模板章节逐项审查 → 写入批注 → 用户决策 → 原地修正（轮内不升版）
+   └→ 全部已决策且放行 → 状态改「实施中」+ 有实质修正则升修订号产生新文件
 ```
 
-批注类型、决策标记、循环规则、约束详见 `annotater.md`。
+> 批注类型标记、决策标记表、1-6 轮循环规则、放行升版与干净度校验详见 `.opencode/agents/annotater.md`。
 
 ### 提示词示例
 
@@ -177,7 +180,7 @@ Plan 必须包含的章节及约束详见 `planner.md`。
 
 | 场景 | 提示词 |
 |------|--------|
-| 启动批注 | `批注 plans/plan-search-history-v1.md` |
+| 启动批注 | `批注 work/active/Search/search-history/plan-v1.0.0.md` |
 | 指定审查方向 | `批注这个 plan，重点看数据模型和并发安全` |
 | 多方向组合 | `批注这个 plan，看架构合理性 + API 兼容性` |
 | 画流程图 | `plan 里搜索历史的去重流程有点绕，画个流程图解释一下` |
@@ -226,46 +229,21 @@ Plan 必须包含的章节及约束详见 `planner.md`。
 ### 工作逻辑
 
 ```
-读取 plan.md
-    │
-    ▼
-前置检查
-    │  确认 Skill 列表
-    │  读取 AGENTS.md 了解项目约束
-    │
-    ▼
-加载 Skill（强制）
-    │  按 plan「一、Skill 调用要求」声明逐个加载
-    │
-    ▼
-逐项实施（按 Step 顺序）
-    │  ┌─ 读取 Step 内容 ──────────────────────┐
-    │  │  使用 Xcode MCP 工具读取/修改/创建文件  │
-    │  │  实现 Step 中的所有子任务               │
-    │  │  编译验证 → 不通过则修复再继续          │
-    │  │  SwiftLint 检查 + 自动修复              │
-    │  │  标记 ✅ 已完成                         │
-    │  └───────────────────────────────────────┘
-    │         ↓ 重复直到所有 Step 完成
-    │
-    ▼
-输出实施报告
-    │  Step 完成度 + 偏差记录 + 三板斧结果
-    │
-    ▼
-完成 → 等待用户指令（不自动启动 Review）
+前置检查（按 plan 状态分流，非「实施中」拒绝）→ 加载 Skill（强制）
+→ 逐 Step 实施（每步编译验证 + SwiftLint + 标记完成）
+→ 输出实施报告 → 等待用户指令（不自动启动 Review）
 ```
 
-实施原则及约束详见 `coder.md`。
+> 状态分流表（含 review 打回修复模式：先升修订号新文件再修复）、实施原则、约束详见 `.opencode/agents/coder.md`。
 
 ### 提示词示例
 
 | 场景 | 提示词 |
 |------|--------|
-| 启动实施 | `执行 plans/plan-search-history-v1.md` |
+| 启动实施 | `执行 work/active/Search/search-history/plan-v1.0.0.md` |
 | 继续实施 | `implement it all, mark completed, don't stop` |
 | 从某步开始 | `从 Step 3 开始执行这个 plan` |
-| 修复打回 | `修复 plans/plan-xxx-v1.md 的 review 打回问题` |
+| 修复打回 | `修复 work/active/Search/search-history/plan-v1.0.0.md 的 review 打回问题` |
 
 ---
 
@@ -282,37 +260,13 @@ Plan 必须包含的章节及约束详见 `planner.md`。
 ### 工作逻辑
 
 ```
-读取 plan.md + 检查代码库实施结果
-   │
-   ▼
-运行三板斧
-   │  1. 编译：xcodebuild ... quiet build → 无错误
-   │  2. Lint：swiftlint lint --path {{项目主模块}} → 无新增 warning
-   │  3. 测试：按实际方案执行 → 通过
-   │
-   ▼
-创建 Review 文档
-   │  产出：reviews/review-{功能名}-v{版本号}.md
-   │  必含章节：验收总览、Plan 偏差记录、遗留问题、经验总结、签收
-   │
-   ▼
-问题分级与双向同步
-   │  遗留问题 P0/P1/P2 分级
-   │  review 是 source of truth → 同步回 plan 阶段跟踪表
-   │
-   ▼
-签收判定
-   │
-   ├── P0/P1 未关闭 → 打回（Plan 状态：review 打回）
-   │                  修复后重新 review
-   │
-   └── P0/P1 已关闭 → 签收（Plan 状态：已完成）
-                        经验沉淀 → MEMORY.md
-                        ↓
-                        完成，收工
+读取 plan + 核对代码库实施结果 → 三板斧（编译 / Lint / 测试）
+→ 创建 review 文档 → P0/P1/P2 分级 + 双向同步
+→ 签收判定（P0/P1 未关闭打回；关闭则签收）
+→ 归档（只留最终 plan，文件夹移入 work/archive/）+ 经验沉淀 MEMORY.md
 ```
 
-问题分级、签收条件、双向同步、约束详见 `reviewer.md`。
+> 三板斧命令、问题分级、签收条件、双向同步、归档规则详见 `.opencode/agents/reviewer.md` 与 `workflow.md` 第九节。
 
 ### 提示词示例
 
@@ -320,10 +274,10 @@ Plan 必须包含的章节及约束详见 `planner.md`。
 
 | 场景 | 提示词 |
 |------|--------|
-| 启动 review | `review plans/plan-search-history-v1.md` |
+| 启动 review | `review work/active/Search/search-history/plan-v1.0.0.md` |
 | 指定重点 | `review 这个 plan，重点关注数据持久化那步的实现` |
 | 只跑三板斧 | `跑一下编译、lint、测试` |
-| 查看遗留问题 | `review-search-history-v1 里有哪些遗留问题还没关？` |
+| 查看遗留问题 | `search-history 的 review 里有哪些遗留问题还没关？` |
 | 签收判定 | `这个 plan 可以签收了吗？` |
 | 代码审查 | `对这次改动做代码审查，重点看命名规范和 MARK 分段` |
 
@@ -379,7 +333,7 @@ Plan 必须包含的章节及约束详见 `planner.md`。
 |------|--------|
 | 并行调研 | `同时调研 News 模块和 Profile 模块的数据层实现` |
 | 复杂任务 | `把这三个模块的日志都迁移到 os.Logger，输出对比报告` |
-| 多步骤操作 | `汇总 plans/ 下所有 plan 的状态，输出清单` |
+| 多步骤操作 | `汇总 work/active/ 下所有 plan 的状态，输出清单` |
 | 批量处理 | `给这三个文件都加上 MARK 分段注释` |
 
 ---
@@ -389,6 +343,7 @@ Plan 必须包含的章节及约束详见 `planner.md`。
 ### 触发方式
 
 - 用户要求读取图片、分析截图、提取图片文字、比对 UI 前后差异时触发
+- 用户消息带图片附件或图片文件名时触发（主 agent 模型不支持视觉，附件会变成 `does not support image input` 报错占位符——此时主 agent 必须委派本 agent，不得只回复「不支持」）
 
 ### 不要触发
 
@@ -408,27 +363,12 @@ model: <provider/model-id>
 ### 工作逻辑
 
 ```
-接收图片路径
-   │
-   ▼
-定位图片（支持 PNG / JPEG / WebP / GIF / HEIC / BMP）
-   │  路径为目录 → 列出供选择；批量 → 逐张读取
-   │
-   ▼
-用 Read 工具读取图片（作为附件返回）
-   │  失败 → 按失败处理分支（模型不支持视觉 / 格式不支持 / 路径不存在 / 损坏）
-   │
-   ▼
-按用户意图选择分析维度
-   ├── 内容描述：描述图片中的主体、场景、元素布局
-   ├── UI 分析：组件识别、布局结构、交互元素
-   ├── 文字提取：OCR 提取图片中的文字
-   └── 差异比对：对比两张图片的变更点（输出 before → after → 说明 表）
-   │
-   ▼
-结构化 markdown 返回主 agent（不写文件，主 agent 只接摘要）
+定位图片（路径/目录/批量）→ Read 工具读取（失败按分支处理，不臆测内容）
+→ 按意图选分析维度（内容描述 / UI 分析 / OCR / 差异比对）
+→ 结构化 markdown 返回主 agent（不写文件）
 ```
 
+> 支持格式、失败处理分支、约束详见 `.opencode/agents/image-reader.md`。
 > 精确取色与配色分析请用专业设计工具，本 agent 不做颜色维度分析（LLM 看图估色不准）。
 
 ### 提示词示例
@@ -448,6 +388,10 @@ model: <provider/model-id>
 以「搜索历史」功能为例，展示从调研到签收的完整提示词：
 
 ```
+# Step 0 · 需求澄清（主 Agent）
+> 追问后的补充：搜索页只展示最近 20 条，需要持久化
+> 通道判定：新功能 → Plan 通道
+
 # Step 1 · 调研
 > 调研一下搜索模块的代码现状，输出 research 文档
 
@@ -459,7 +403,7 @@ model: <provider/model-id>
 > - 需要持久化存储，App 重启后保留
 
 # Step 3 · 批注（第 1 轮）
-> 批注 plans/plan-search-history-v1.md
+> 批注 work/active/Search/search-history/plan-v1.0.0.md
 
 # Step 3 · 批注（决策）
 > 🔴 第3条我不同意，其他 OK，下一轮
@@ -478,5 +422,5 @@ model: <provider/model-id>
 > 安排测试并出测试报告
 
 # Step 6 · Review 收尾
-> review plans/plan-search-history-v1.md
+> review work/active/Search/search-history/plan-v1.0.0.md
 ```

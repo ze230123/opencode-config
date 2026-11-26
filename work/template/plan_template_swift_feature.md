@@ -1,7 +1,7 @@
 # Plan {{功能名}} — {{简述}}
 
 > 状态：{{规划中 / 实施中 / review 中 / review 打回 / 已完成 / 已废弃}}
-> 版本号：v{{版本号}}
+> 版本号：v{{主.次.修订}}（初始 v1.0.0；升版语义见 workflow.md 第九节）
 > 目标 App 版本：{{App 版本号，如 1.45.1，可选}}
 > 批注轮次：{{未开始 / 第 N 轮 / 已完成}}
 > 日期：{{YYYY-MM-DD}}
@@ -19,6 +19,8 @@
 | `.opencode/skills/os-logger/SKILL.md` | 按需 | 涉及日志记录时 | os.Logger 使用、subsystem/category 设计 |
 | `.opencode/skills/urouter/SKILL.md` | 按需 | 新增路由、实现 Routable、拦截器开发时 | 路由注册、跳转、Port 权限、参数传递 |
 | `.opencode/skills/network/SKILL.md` | 按需 | 新增网络接口、API 定义、缓存配置时 | ApiType 协议化接口、响应/错误模型、缓存策略 |
+| `.opencode/skills/grdb-database/SKILL.md` | 按需 | 涉及数据库读写、模型变更、Adapter 扩展、清库/造数时 | GRDB 架构、门面读写姿势、删除前复核 |
+| `.opencode/skills/flutter-hybrid/SKILL.md` | 按需 | 新增 Flutter 壳页/通道、混编构建报错排查时 | 跳板壳红线、真机编译纪律、故障速查 |
 
 > **重要：实施前必须加载 Skill**，确保注释、命名规范落实到每一行代码
 

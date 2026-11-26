@@ -1,7 +1,7 @@
-# Code Review {{功能名}} v{{版本号}} - {{功能标题}}
+# Code Review {{功能名}} v{{主.次.修订}} - {{功能标题}}
 
-> **关联 Plan：** plan-{{功能名}}-v{{版本号}}.md
-> **关联 Review：** review-{{功能名}}-v{{版本号}}.md
+> **关联 Plan：** plan-v{{主.次.修订}}.md（同目录）
+> **关联 Review：** review-v{{主.次.修订}}.md（同目录）
 > **规范依据：** `.opencode/skills/coding-standards/SKILL.md`、`.opencode/skills/naming-conventions/SKILL.md`
 > **Reviewer：** {{reviewer 姓名 / AI}}
 > **Review 日期：** {{YYYY-MM-DD}}
@@ -173,4 +173,4 @@
 ---
 
 > 发现的问题若需回 plan 修复，请同步更新 plan 阶段跟踪表：
-> 阶段状态改为 `⚠️ review 打回`，备注填写本文件名 + 问题编号（如 `code-review-{功能名}-v{版本号} #1`）。
+> 阶段状态改为 `⚠️ review 打回`，备注填写本文件名 + 问题编号（如 `code-review-v{主.次.修订} #1`）。

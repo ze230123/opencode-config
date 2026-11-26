@@ -26,10 +26,10 @@ git pull
 | 目录/文件 | 说明 |
 |----------|------|
 | `workflow.md` | 工作流约束（核心原则、协作流程、职责边界、上下文管理） |
-| `agents/` | 自定义 Agent（planner, annotater, coder, reviewer） |
+| `agents/` | 自定义 Agent（planner, annotater, coder, reviewer, image-reader） |
 | `skills/` | Skill 定义（coding-standards, naming-conventions, os-logger, urouter, network） |
-| `plans/template/` | 计划模板（Swift Feature, Swift Refactor） |
-| `reviews/template/` | Review 模板（功能收尾, 代码审查） |
+| `work/template/` | 模板（Swift Feature / Swift Refactor 计划、Research 调研、功能收尾 Review、代码审查） |
+| `work/README.md` | 工作目录 + `tmp/` 临时目录约定说明 |
 | `agents-guide.md` | Agent 使用说明 |
 
 ## 初始化自动配置
@@ -37,7 +37,10 @@ git pull
 `init.sh` 会自动完成以下配置：
 
 - 复制 `workflow.md` 到项目 `.opencode/workflow.md`（工作流约束）
-- 复制 Agent、Skill、模板到项目 `.opencode/` 目录
+- 复制 Agent、Skill 到项目 `.opencode/` 目录；复制模板到项目 `work/template/`，复制工作目录说明到 `work/README.md`
+- 幂等配置目标项目 `.gitignore`：追加 `tmp/`（临时文件目录，截图/素材落点）
+- 自动清理目标项目中旧版的 `plans/template/`、`reviews/template/`（模板已并入 `work/template/`；`plans/`、`reviews/` 下的历史文档保留，需手动迁移到 `work/active/{模块名}/{功能名}/`）
+- 交互式为 `image-reader` 选择视觉模型（从全局配置读取，标注支持视觉的模型，注入 frontmatter；`--all-skills` 跳过）
 - 配置 `opencode.json`：添加 `.opencode/workflow.md` 和 `PROFILE.md` 到 instructions，添加 Xcode MCP
 - 交互式生成 `PROFILE.md`
 

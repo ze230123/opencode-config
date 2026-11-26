@@ -246,6 +246,14 @@ logger.debug("Token \(token, privacy: .private(mask: .none))")
 3. 同一 subsystem 下 category 不超过 10 个
 4. 命名使用 PascalCase，简洁明确
 
+### 项目版值（优志愿 iOS，实测值详见 MEMORY「日志体系」「登录日志隐私审计」节）
+
+- **统一入口 `AppLog`**（enum 命名空间，`YouZhiYuan/Utils/UUtils/AppLog.swift`）：subsystem = **`com.eagersoft.youzy`**
+- **10 个 category**：tts / network / volunteer / lifecycle / ui / database / general / captcha / player / login——新日志先归入现有 category，不够再新增
+- **禁裸 `Logger(...)` 构造器**：`ULogger.swift` 同时 `import UServer`（含 `UServer.Logger`）和 `import os`，裸构造有歧义；统一通过 `AppLog.<category>` 调用
+- **隐私红线**：OTP/密码/token/手机号/卡号**禁止进日志**（`.private` 标注也不写）；位置/性别/学校等弱 PII 用默认 private；高考年份/批次/枚举/类名/错误码可 `.public`。动态插值**无** `privacy:` 标注默认即 `.private`（安全），审查泄漏只盯 `.public` 插值内容
+- os.Logger 插值不支持 printf 格式化（`%.3f`），先 `String(format:)` 预格式化；插值引用实例属性编译器强制 `self.` 前缀（autoclosure 上下文），批量快照日志先取局部 `let`
+
 ## 日志查看
 
 ### Console.app

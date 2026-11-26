@@ -251,22 +251,50 @@ for i in "${!SKILL_NAMES[@]}"; do
   esac
 done
 
-# plans/template
-mkdir -p "${TARGET}/plans/template"
-for old in "${TARGET}/plans/template/"*.md; do
-  [ -f "$old" ] && [ ! -f "${SCRIPT_DIR}/plans/template/$(basename "$old")" ] && rm "$old" && echo "  删除 plans/template/$(basename "$old")（源中已不存在）"
+# work/template（统一工作目录模板）
+mkdir -p "${TARGET}/work/template"
+for old in "${TARGET}/work/template/"*.md; do
+  [ -f "$old" ] && [ ! -f "${SCRIPT_DIR}/work/template/$(basename "$old")" ] && rm "$old" && echo "  删除 work/template/$(basename "$old")（源中已不存在）"
 done
-for f in "${SCRIPT_DIR}/plans/template/"*.md; do
-  [ -f "$f" ] && cp "$f" "${TARGET}/plans/template/" && echo "  复制 plans/template/$(basename "$f")"
+for f in "${SCRIPT_DIR}/work/template/"*.md; do
+  [ -f "$f" ] && cp "$f" "${TARGET}/work/template/" && echo "  复制 work/template/$(basename "$f")"
 done
 
-# reviews/template
-mkdir -p "${TARGET}/reviews/template"
-for old in "${TARGET}/reviews/template/"*.md; do
-  [ -f "$old" ] && [ ! -f "${SCRIPT_DIR}/reviews/template/$(basename "$old")" ] && rm "$old" && echo "  删除 reviews/template/$(basename "$old")（源中已不存在）"
+# work/README.md（工作目录说明，覆盖更新）
+if [ -f "${SCRIPT_DIR}/work/README.md" ]; then
+  mkdir -p "${TARGET}/work"
+  cp "${SCRIPT_DIR}/work/README.md" "${TARGET}/work/README.md"
+  echo "  复制 work/README.md（工作目录说明）"
+fi
+
+# .gitignore 确保 tmp/（临时文件目录：截图/素材落点，与 work/ 结构化文档目录无关）
+GITIGNORE="${TARGET}/.gitignore"
+if grep -qE '^[[:space:]]*/?tmp/?[[:space:]]*$' "${GITIGNORE}" 2>/dev/null; then
+  :
+elif [ -f "${GITIGNORE}" ]; then
+  printf '\n# opencode 临时文件目录（截图/素材等，与 work/ 结构化文档无关）\ntmp/\n' >> "${GITIGNORE}"
+  echo "  .gitignore 追加 tmp/（临时文件目录）"
+else
+  printf '# opencode 临时文件目录（截图/素材等，与 work/ 结构化文档无关）\ntmp/\n' > "${GITIGNORE}"
+  echo "  生成 .gitignore（含 tmp/）"
+fi
+
+# 清理旧版分散模板目录（plans/template、reviews/template 已并入 work/template）
+for old_dir in "plans/template" "reviews/template"; do
+  if [ -d "${TARGET}/${old_dir}" ]; then
+    rm -rf "${TARGET}/${old_dir}"
+    echo "  删除 ${old_dir}/（模板已并入 work/template）"
+  fi
 done
-for f in "${SCRIPT_DIR}/reviews/template/"*.md; do
-  [ -f "$f" ] && cp "$f" "${TARGET}/reviews/template/" && echo "  复制 reviews/template/$(basename "$f")"
+for parent in "plans" "reviews"; do
+  if [ -d "${TARGET}/${parent}" ]; then
+    if [ -z "$(ls -A "${TARGET}/${parent}")" ]; then
+      rmdir "${TARGET}/${parent}"
+      echo "  删除空目录 ${parent}/"
+    else
+      echo "  提示: ${parent}/ 下有未迁移文档，请手动迁移到 work/active/{模块名}/{功能名}/ 后删除"
+    fi
+  fi
 done
 
 # PROFILE.md

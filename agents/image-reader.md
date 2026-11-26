@@ -1,8 +1,10 @@
 ---
 description: "图片读取分析。读取项目中的图片文件，分析内容、提取信息、描述 UI 截图、比对前后差异。USE FOR: 读取图片、分析图片内容、截图分析、UI 比对、图片描述、OCR 提取。DO NOT USE FOR: 代码实施、plan 编写、批注审查、review 收尾、视频处理。"
 mode: subagent
-permission:
-  bash: deny
+permissions:
+  - action: shell
+    resource: "*"
+    effect: deny
 ---
 
 # Image Reader Agent — 图片读取分析
@@ -61,7 +63,7 @@ permission:
 model: <provider/model-id>
 ```
 
-推荐支持视觉的模型：`gpt-4o`、`gpt-4o-mini`、`claude-3.5-sonnet`、`gemini-1.5-pro` 等。
+推荐支持视觉的模型：`tokenhub/glm-5.3-flash`（当前配置，2026-11-24 实测读图通过）。注：`tokenhub/glm-5.3` 不支持图片输入；`tokenhub/kimi-k3` 因免费额度耗尽未验证。
 
 > 或由 `init.sh` 安装时从全局配置交互选择（自动标注支持视觉的模型，见 `AGENTS.md` 分发契约）。
 

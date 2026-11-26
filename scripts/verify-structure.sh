@@ -1,6 +1,6 @@
 #!/bin/bash
 # 第 1 层：静态结构验证
-# 检查所有 SKILL.md、agent、review 模板、plan 模板的格式完整性
+# 检查所有 SKILL.md、agent、work/template 模板的格式完整性
 # 用法: bash scripts/verify-structure.sh
 
 set -e
@@ -195,91 +195,103 @@ for agent_file in "${REPO_DIR}/agents/"*.md; do
     fail "mode 须为 subagent"
   fi
 
-  # 2.6 annotater 特殊检查：permission bash: deny
+  # 2.6 annotater 特殊检查：shell 权限 deny（兼容新旧 frontmatter 格式）
+  # 旧格式：permission: bash: deny；新格式：permissions 列表（action: shell / effect: deny）
   if [ "$agent_name" = "annotater" ]; then
-    if echo "$FM" | tr -d ' ' | grep -q 'bash:deny'; then
-      pass "annotater 权限: bash: deny"
+    if echo "$FM" | tr -d ' ' | grep -q 'bash:deny' || \
+       { echo "$FM" | tr -d ' ' | grep -q 'action:shell' && echo "$FM" | tr -d ' ' | grep -q 'effect:deny'; }; then
+      pass "annotater 权限: shell deny"
     else
-      fail "annotater 须设置 permission: bash: deny"
+      fail "annotater 须设置 shell 权限 deny（permission: bash: deny 或 permissions 列表 action: shell + effect: deny）"
     fi
   fi
 done
 
 # ============================================================
-# 3. Review 模板检查
+# 3. 模板检查（work/template）
 # ============================================================
 echo ""
-echo "=== 3. Review 模板检查 ==="
+echo "=== 3. 模板检查（work/template） ==="
 
-for review_file in "${REPO_DIR}/reviews/template/"*.md; do
-  [ -f "$review_file" ] || continue
-  review_name="$(basename "$review_file")"
+for tmpl_file in "${REPO_DIR}/work/template/"*.md; do
+  [ -f "$tmpl_file" ] || continue
+  tmpl_name="$(basename "$tmpl_file")"
 
   echo ""
-  echo "--- ${review_name} ---"
+  echo "--- ${tmpl_name} ---"
 
-  # 3.1 检查表存在
-  check_count=$(grep -c '✅ / ❌ / N/A' "$review_file" 2>/dev/null || true)
-  if [ "$check_count" -ge 1 ] 2>/dev/null; then
-    pass "检查表存在 (${check_count} 项)"
-  else
-    warn "未找到检查表 (✅ / ❌ / N/A)"
-  fi
-
-  # 3.2 必要章节（仅 code_review_template.md）
-  if [ "$review_name" = "code_review_template.md" ]; then
-    for section in "命名规范检查" "项目结构检查" "编码规范检查" "注释规范检查"; do
-      if grep -q "$section" "$review_file"; then
-        pass "章节: ${section}"
+  case "$tmpl_name" in
+    plan_template_*)
+      # 3.1 Skill 调用要求
+      if grep -q 'Skill 调用要求' "$tmpl_file"; then
+        pass "Skill 调用要求章节"
       else
-        warn "缺少章节: ${section}"
+        warn "缺少 Skill 调用要求章节"
       fi
-    done
-  else
-    pass "非代码审查模板，跳过章节检查"
-  fi
-done
 
-# ============================================================
-# 4. Plan 模板检查
-# ============================================================
-echo ""
-echo "=== 4. Plan 模板检查 ==="
+      # 3.2 规划阶段自校验
+      if grep -q '规划阶段自校验' "$tmpl_file"; then
+        pass "规划阶段自校验"
+      else
+        warn "缺少规划阶段自校验"
+      fi
 
-for plan_file in "${REPO_DIR}/plans/template/"*.md; do
-  [ -f "$plan_file" ] || continue
-  plan_name="$(basename "$plan_file")"
+      # 3.3 实施前检查清单
+      if grep -q '实施前检查清单' "$tmpl_file"; then
+        pass "实施前检查清单"
+      else
+        warn "缺少实施前检查清单"
+      fi
 
-  echo ""
-  echo "--- ${plan_name} ---"
+      # 3.4 验证要点
+      if grep -q '验证要点' "$tmpl_file"; then
+        pass "验证要点章节"
+      else
+        warn "缺少验证要点章节"
+      fi
+      ;;
+    review_template.md)
+      # 3.5 签收与归档
+      for kw in "签收" "归档" "遗留问题"; do
+        if grep -q "$kw" "$tmpl_file"; then
+          pass "章节: ${kw}"
+        else
+          warn "缺少章节: ${kw}"
+        fi
+      done
+      ;;
+    code_review_template.md)
+      # 3.6 检查表存在
+      check_count=$(grep -c '✅ / ❌ / N/A' "$tmpl_file" 2>/dev/null || true)
+      if [ "$check_count" -ge 1 ] 2>/dev/null; then
+        pass "检查表存在 (${check_count} 项)"
+      else
+        warn "未找到检查表 (✅ / ❌ / N/A)"
+      fi
 
-  # 4.1 Skill 调用要求
-  if grep -q 'Skill 调用要求' "$plan_file"; then
-    pass "Skill 调用要求章节"
-  else
-    warn "缺少 Skill 调用要求章节"
-  fi
-
-  # 4.2 规划阶段自校验
-  if grep -q '规划阶段自校验' "$plan_file"; then
-    pass "规划阶段自校验"
-  else
-    warn "缺少规划阶段自校验"
-  fi
-
-  # 4.3 实施前检查清单
-  if grep -q '实施前检查清单' "$plan_file"; then
-    pass "实施前检查清单"
-  else
-    warn "缺少实施前检查清单"
-  fi
-
-  # 4.4 验证要点
-  if grep -q '验证要点' "$plan_file"; then
-    pass "验证要点章节"
-  else
-    warn "缺少验证要点章节"
-  fi
+      # 3.7 必要章节
+      for section in "命名规范检查" "项目结构检查" "编码规范检查" "注释规范检查"; do
+        if grep -q "$section" "$tmpl_file"; then
+          pass "章节: ${section}"
+        else
+          warn "缺少章节: ${section}"
+        fi
+      done
+      ;;
+    research_template.md)
+      # 3.8 调研模板章节
+      for section in "调研目标" "关键发现" "结论与建议" "风险与约束"; do
+        if grep -q "$section" "$tmpl_file"; then
+          pass "章节: ${section}"
+        else
+          warn "缺少章节: ${section}"
+        fi
+      done
+      ;;
+    *)
+      pass "未识别的模板类型，跳过专项检查"
+      ;;
+  esac
 done
 
 # ============================================================
@@ -288,13 +300,26 @@ done
 echo ""
 echo "=== 5. 关键文件存在性 ==="
 
-for f in "workflow.md" "agents-guide.md" "AGENTS.md"; do
+for f in "workflow.md" "agents-guide.md" "AGENTS.md" "work/README.md"; do
   if [ -f "${REPO_DIR}/${f}" ]; then
     pass "${f}"
   else
     fail "${f} 不存在"
   fi
 done
+
+# work/README.md 内容要点：work/ 结构与 tmp/ 约定
+WR_CONTENT="$(cat "${REPO_DIR}/work/README.md" 2>/dev/null || true)"
+if echo "$WR_CONTENT" | grep -q 'work/active'; then
+  pass "work/README.md 含 active/ 结构说明"
+else
+  fail "work/README.md 缺少 work/active 结构说明"
+fi
+if echo "$WR_CONTENT" | grep -q 'tmp/'; then
+  pass "work/README.md 含 tmp/ 约定"
+else
+  fail "work/README.md 缺少 tmp/ 约定"
+fi
 
 # ============================================================
 # 结果汇总

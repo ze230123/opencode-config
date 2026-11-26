@@ -157,6 +157,7 @@ extension News {
 | 业务专属 header 才写 `headers` | 公共 header（token/uid/版本）由拦截器统一注入 |
 | 每个接口显式声明 `configuration` | 不依赖全局默认缓存策略 |
 | `baseURL` 从集中管理的 `Host` 取 | 禁止散落字符串，见 §9 |
+| 调用时 case **全限定** | `server.request(api:)` 参数是 `any ApiType`，隐式成员表达式 `.login(input)` 编译不过，必须 `Login.Api.login(input)`（详见 MEMORY「ApiType 枚举 case 必须全限定」节） |
 
 ## 4. 统一响应模型
 

@@ -5,7 +5,7 @@
 ## 仓库性质
 
 - 不是应用项目：没有 `Package.swift` / `package.json` / 测试 / lint 配置。不要找构建或测试命令。
-- 分发机制：`init.sh` 把本仓库内容复制到目标项目的 `.opencode/`、`plans/template/`、`reviews/template/`，并改写目标项目的 `opencode.json`。
+- 分发机制：`init.sh` 把本仓库内容复制到目标项目的 `.opencode/`、`work/template/`，并改写目标项目的 `opencode.json`。
 - 验证改动：本地跑 `bash init.sh /tmp/test-target` 检查产物；跑 `bash scripts/verify-structure.sh` 做静态检查。没有自动化测试。
 
 ## init.sh 分发契约
@@ -18,8 +18,9 @@
 | `agents/*.md` | `.opencode/agents/*.md` | 总是覆盖；目标中源已删除的旧文件会被清理 |
 | `agents-guide.md` | `.opencode/agents-guide.md` | 总是覆盖 |
 | `skills/<name>/SKILL.md` | `.opencode/skills/<name>/SKILL.md` | 安装时可选择；选中的覆盖，未选中的保留；源已删除的目录会被清理 |
-| `plans/template/*.md` | `plans/template/*.md` | 总是覆盖；源已删除的旧模板会被清理 |
-| `reviews/template/*.md` | `reviews/template/*.md` | 同上 |
+| `work/template/*.md` | `work/template/*.md` | 总是覆盖；源已删除的旧模板会被清理；同时自动清理目标中旧版 `plans/template/`、`reviews/template/`（`plans/`、`reviews/` 下的历史文档保留，提示用户手动迁移） |
+| `work/README.md` | `work/README.md` | 总是覆盖（工作目录 + `tmp/` 约定的人读说明） |
+| 目标 `.gitignore` | 目标项目根 | 幂等追加 `tmp/`（已存在则不动），不删除任何内容 |
 | `PROFILE.md` | 目标项目根 | **仅当不存在时创建，永不覆盖** |
 | `opencode.json` | 目标项目根 | 合并：仅追加缺失的 instructions 项与 xcode MCP，不删除任何内容 |
 
@@ -27,6 +28,7 @@
 
 - **Skill 每个目录只分发 `SKILL.md` 一个文件**——`init.sh` 硬编码只 copy `SKILL.md`。在 skill 目录里加其他文件不会分发到目标项目。
 - **改 skill/agent 名 = 删旧建新**：`init.sh` 会自动清理目标里源已不存在的旧文件，目标项目内对旧文件的本地修改会丢失。
+- **`work/` 只分发 `template/` 和 `README.md`**：目标项目运行时的 `work/active/{模块名}/{功能名}/`（进行中）与 `work/archive/`（已归档）由 agent 按需创建，`init.sh` 不创建也不清理这两个状态目录。归档规则：签收归档只留最终执行的 plan；已废弃归档全量保留。`tmp/`（临时文件目录）由 agent/用户按需创建，`init.sh` 只负责在目标 `.gitignore` 写入忽略规则，不创建目录。
 - 远程安装（curl）也走同一个 `init.sh`（临时克隆后执行），逻辑一致。
 - **image-reader.md 的 `model` 字段由 `init.sh` 交互注入**：`agents/*.md` 复制后，`init.sh` 从全局配置 `~/.config/opencode/opencode.json` 读取模型列表（`provider.*.models` + 顶层 `model`/`small_model`），交互让用户选择并按 `modalities.input` 是否含 `image` 标注 `[视觉]`，把 `model:` 注入目标项目 `image-reader.md` frontmatter（幂等，已有则替换）。`--all-skills` 非交互模式跳过，继承 primary。源仓库 `agents/image-reader.md` 不含 `model` 字段。
 
@@ -36,8 +38,8 @@
 |------|------|---------|
 | `agents/` | 子代理定义（planner / annotater / coder / reviewer） | 是 |
 | `skills/` | Skill 定义，每目录一个 `SKILL.md` | 是 |
-| `plans/template/` | 计划模板（Swift Feature / Swift Refactor） | 是 |
-| `reviews/template/` | Review 模板（功能收尾 / 代码审查） | 是 |
+| `work/template/` | 模板（Swift Feature / Swift Refactor 计划、Research 调研、功能收尾 Review、代码审查） | 是 |
+| `work/README.md` | 工作目录 + `tmp/` 约定说明（分发到目标项目 `work/README.md`） | 是 |
 | `workflow.md` | 工作流约束，经 `opencode.json` instructions 注入所有 agent | 是 |
 | `agents-guide.md` | Agent 使用说明 | 是 |
 | `dev-workflow.md` | 方法论文档（ASCII 流程图、方法论详解） | **否，仅本仓库参考** |

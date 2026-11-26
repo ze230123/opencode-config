@@ -415,3 +415,13 @@ extension ActivityAlertViewController: Routable {
 | present 页面需导航栏时 | 在 `creat` 中包装项目自定义导航控制器 |
 | SPM 类不被自动扫描 | `Routable` 实现类必须编译进主程序，SPPM 框架内类需手动注册或移至主程序 |
 | `host` 显式传入 | 框架 `initialize` 的 `host` 默认值为 `eagersoft.com`，新项目应传入自身 host |
+
+## 项目版值（优志愿 iOS，实测值详见 MEMORY「URouter 路由」「URouter 路由参数类型限制」节）
+
+- **URL 形态**：`youzy://eagersoft.com:{port}/{模块}/{页面}`——`Router.initialize(className: AppDelegate.self, scheme: "youzy", ...)`（`Launch.swift:70`）；port 权限码与 Flutter 模块 RouteAuthority 同码表（200 开放 / 300 登录 / 403 VIP …），业务扩展 Port 见 §6
+- **版本**：项目锁 **URouter 0.3.4**（0.3.5 已发布未升，见 MEMORY「自研 SPM 库本地仓库」节；源码在 `~/Eager/Frameworks/URouter`，DerivedData checkouts 只读勿改）
+- **参数签名约束**：`Router.open(action:parameters:form:)` 的 `parameters` 是 **`[String: String]?`**——结构体/复杂类型装不下，需 JSON 序列化或目标页自拉数据；`form:` 是来源参数标签（非 `from`），决定 push 宿主
+- **参数编码**：透传链 `URLQueryItem` → `URLComponents` 自动 percent-encode/decode 对称，`&` / `=` / 空格 / 中文 / `+` 均不丢真，业务侧无需编码防御
+- **「零调用方」判定必补 `.class(X.self)` 扫描**：`Router.open(action: .class(X.self))` 类引用调用只 grep 深链 URL 查不到；壳化/Routable 类处置前必须跑 `rg '\.class\(X\.self\)'` 全项目扫描
+- **静默失败排查链**：拦截器日志全过 →「URouter 跳转地址」打印后无下文 → 依次查 ① 路由表注册（`Router.canOpen(url:)`）② `creat(with:)` 返回 nil ③ `appTopVC.navigationController` 为 nil
+- **Flutter 壳类红线（跳板壳模式）**：直继 fusion 容器类不进 `__objc_classlist` → 路由静默失败；正确做法是跳板壳模式——壳类（继承 UIViewController）实现 `Routable` 持路由，body 交给 Flutter 渲染，不直继 fusion 容器
