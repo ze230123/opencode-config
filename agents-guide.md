@@ -3,6 +3,8 @@
 > 本文档整理项目所有 Agent 的提示词要点、触发方式与工作逻辑。
 >
 > **单一事实源约定**：各 Agent 的完整工作逻辑、约束、规则以 `.opencode/agents/*.md` 与 `.opencode/workflow.md` 为准；本文档是人类说明书，只保留总览、触发方式与提示词示例，不复述细节。发现两者不一致时，以 agent 文件为准并修正本文档。
+>
+> **版本：** 本文档按 OpenCode V2 编写（`permissions` 列表、`providers`、`mcp.servers`、`capabilities.input`）。
 
 ---
 
@@ -20,7 +22,7 @@
 | `.opencode/workflow.md` | 流程法规——活儿怎么流转（通道 / 状态 / 命名） | 同上强制注入 | 流程变化 |
 | `.opencode/agents/*.md` | 岗位说明书——subagent 职责边界 | 各 agent 启动时加载自身定义 | 职责调整 |
 | `.opencode/skills/*/SKILL.md` | 技术规范手册——代码怎么写才对 | `skill` 工具显式按需加载 | 规范变化 |
-| `MEMORY.md` | 战例档案——踩过什么坑 | **不注入**，顶部索引 → grep 按需读 | 踩坑实时记录 |
+| `MEMORY.md` | 战例档案——踩过什么坑 | **不注入**，顶部索引 → grep 按需读 | 踩坑实时记录（格式见 `MEMORY.example.md`） |
 | `.opencode/agents-guide.md`（本章） | 新人教材——团队怎么用这套体系 | **不注入**，纯人读 | 体系变化时同步 |
 
 分层逻辑：**注入层**（AGENTS + PROFILE + workflow，低频变化、每会话固定 ~400 行）→ **按需层**（skills + MEMORY，用了才花 token）→ **文档层**（agents-guide / docs / README，agent 不读）。
@@ -73,13 +75,13 @@
 |-------|------|------|------|---------|
 | **planner** | subagent | 继承 primary | 读写+执行 | 调研代码库，输出开发计划 |
 | **annotater** | subagent | 继承 primary | 编辑+禁止 bash | 批注审查计划，推动完善 |
-| **coder** | subagent | 继承 primary | 读写+执行 | 按 plan 逐项实施代码 |
-| **reviewer** | subagent | 继承 primary | 读写+执行 | 逐项验收，创建 review 文档 |
+| **coder** | subagent | 继承 primary | 读写+执行 | 按 plan 逐项实施代码与单元测试 |
+| **reviewer** | subagent | 继承 primary | 读写+执行 | 逐项验收（含执行测试、抽查用例），创建 review 文档 |
 | **image-reader** | subagent | 需用户配置视觉模型 | 只读+禁止 bash | 读取分析图片，UI 截图分析、OCR、差异比对 |
 | **explore** | 内置 | 继承 primary | 只读 | 快速搜索代码库 |
 | **general** | 内置 | 继承 primary | 读写+执行 | 通用多步骤任务 |
 
-> 子代理均不在 frontmatter 指定 `model`，继承调用它的 primary agent 模型（opencode 默认行为）。若需固定模型，在 agent 文件加 `model: <provider/model-id>`。
+> 子代理默认在 frontmatter 不指定 `model`，继承调用它的 primary agent 模型。唯一例外是 **image-reader**：`init.sh` 会按需注入视觉模型；若未注入，则同样继承 primary（primary 必须支持视觉）。若需固定其他 agent 的模型，在 agent 文件加 `model: <provider/model-id>`。
 
 ### 配置层级
 
@@ -97,15 +99,19 @@ Agent 和 Skill 在全局与项目中各放一份，项目级跟随 git 团队�
 ### 触发方式
 
 - 用户要求制定计划、规划功能、编写 plan、技术方案设计时触发
+- 只要求调研、输出 research 文档时触发（只写 research，不写 plan）
+- reviewer 把 P1 遗留退回、需要创建后续 plan 时触发
 
 ### 不要触发
 
-- 代码实施、批注审查、review 收尾、纯调研
+- 代码实施、批注审查、review 收尾
 
 ### 工作逻辑
 
 ```
 调研（research 文档）→ 规划（plan 文档）→ 等待用户审核（不执行代码）
+只调研模式：调研（research 文档）→ 停，等用户决定是否规划
+P1 后续 plan：创建 work/active/{模块}/{功能}-followup/plan-v1.0.0.md
 ```
 
 > 完整工作流程、模板选择、Plan 必含章节、升版入口约束详见 `.opencode/agents/planner.md`；research 模板 `work/template/research_template.md`。
@@ -175,6 +181,7 @@ Agent 和 Skill 在全局与项目中各放一份，项目级跟随 git 团队�
 | API 兼容性 | 接口变更、向后兼容、迁移策略 | 改动已有公开接口 |
 | 实施可行性 | 路径准确性、步骤顺序、依赖关系 | plan 即将执行 |
 | 边缘异常 | 空值、网络失败、权限拒绝 | 需要健壮性保障 |
+| 测试覆盖 | 必测逻辑是否有对应用例、测试环境是否可执行、是否只写手工验证 | 涉及业务逻辑/数据模型/重构 |
 
 **提示词示例：**
 
@@ -229,12 +236,14 @@ Agent 和 Skill 在全局与项目中各放一份，项目级跟随 git 团队�
 ### 工作逻辑
 
 ```
-前置检查（按 plan 状态分流，非「实施中」拒绝）→ 加载 Skill（强制）
-→ 逐 Step 实施（每步编译验证 + SwiftLint + 标记完成）
-→ 输出实施报告 → 等待用户指令（不自动启动 Review）
+前置检查（按 plan 状态分流，非「实施中」拒绝；确认是最新版本）
+→ 加载 Skill（强制）
+→ 逐 Step 实施（实现 → 补/更新单测 → 编译 + `xcodebuild test` + SwiftLint → 标记完成）
+→ plan 状态改「review 中」→ 输出实施报告（含测试结果）→ 主 Agent 立即调 reviewer
 ```
 
 > 状态分流表（含 review 打回修复模式：先升修订号新文件再修复）、实施原则、约束详见 `.opencode/agents/coder.md`。
+> 单测由 coder 随实现写，不留到 review 阶段补；项目无 test target 时按 plan 的降级方案执行并在报告注明。
 
 ### 提示词示例
 
@@ -244,6 +253,7 @@ Agent 和 Skill 在全局与项目中各放一份，项目级跟随 git 团队�
 | 继续实施 | `implement it all, mark completed, don't stop` |
 | 从某步开始 | `从 Step 3 开始执行这个 plan` |
 | 修复打回 | `修复 work/active/Search/search-history/plan-v1.0.0.md 的 review 打回问题` |
+| 补单测 | `这个改动的单测不够，按 plan 的测试方案补齐并跑通` |
 
 ---
 
@@ -251,22 +261,27 @@ Agent 和 Skill 在全局与项目中各放一份，项目级跟随 git 团队�
 
 ### 触发方式
 
-- 用户要求审核 plan、review 收尾、验收检查、遗留问题管理、签收判定时触发
+- 用户要求审核 plan、review 收尾、验收检查、测试验收、遗留问题管理、签收判定时触发
 
 ### 不要触发
 
-- 代码实施、plan 编写、调研
+- 代码实施、代写测试代码、plan 编写、调研
 
 ### 工作逻辑
 
 ```
-读取 plan + 核对代码库实施结果 → 三板斧（编译 / Lint / 测试）
+读取最新 plan + 核对代码库实施结果 → 三板斧（编译 / Lint / 测试）
+→ 抽查用例是否覆盖变更逻辑（缺失/凑数 → P1 回 coder）
 → 创建 review 文档 → P0/P1/P2 分级 + 双向同步
 → 签收判定（P0/P1 未关闭打回；关闭则签收）
-→ 归档（只留最终 plan，文件夹移入 work/archive/）+ 经验沉淀 MEMORY.md
+→ P1 需后续处理：退回主 Agent 调 planner 建 follow-up plan，路径记录后才签收
+→ 归档（只留最终 plan，文件夹移入 work/archive/）+ 按 MEMORY.example.md 沉淀
 ```
 
+> 打回后 coder 会升 plan 修订号；新 review 必须与新版 plan 同版本，并继承上一版未关闭问题。
+
 > 三板斧命令、问题分级、签收条件、双向同步、归档规则详见 `.opencode/agents/reviewer.md` 与 `workflow.md` 第九节。
+> 需要独立测试报告时使用 `work/template/test_report_template.md`，失败项同步进 review 遗留问题。
 
 ### 提示词示例
 
@@ -277,6 +292,7 @@ Agent 和 Skill 在全局与项目中各放一份，项目级跟随 git 团队�
 | 启动 review | `review work/active/Search/search-history/plan-v1.0.0.md` |
 | 指定重点 | `review 这个 plan，重点关注数据持久化那步的实现` |
 | 只跑三板斧 | `跑一下编译、lint、测试` |
+| 检查测试覆盖 | `review 这个 plan，重点看测试用例是否覆盖变更逻辑` |
 | 查看遗留问题 | `search-history 的 review 里有哪些遗留问题还没关？` |
 | 签收判定 | `这个 plan 可以签收了吗？` |
 | 代码审查 | `对这次改动做代码审查，重点看命名规范和 MARK 分段` |
@@ -358,7 +374,9 @@ Agent 和 Skill 在全局与项目中各放一份，项目级跟随 git 团队�
 model: <provider/model-id>
 ```
 
-推荐：`gpt-4o`、`gpt-4o-mini`、`claude-3.5-sonnet`、`gemini-1.5-pro`。
+> OpenCode V2 从全局配置 `providers.*.models` 读取模型，按 `capabilities.input` 是否包含 `image` 判断视觉能力。`init.sh` 安装时会交互注入并标注 `[视觉]`；`--all-skills` 或无 tty 时跳过，继承 primary。
+>
+> 选择建议：优先带 `[视觉]` 标注的模型；只有文本输入的模型（如 `glm-5.3`）不能用于读图。
 
 ### 工作逻辑
 
@@ -413,14 +431,22 @@ model: <provider/model-id>
 
 # Step 3 · 批注（拍板执行）
 > 执行
-> （annotater 做干净度校验，全部已决策 → 状态改实施中；有未决策项 → 列出待处理，先决策再执行）
+> （annotater 做干净度校验：全部已决策 → 状态改实施中，有实质修正则升修订号并返回最新 plan 路径；有未决策项 → 列出待处理，先决策再执行）
 
 # Step 4 · 放手执行
 > implement it all, mark completed, don't stop
+> （coder 完成后把 plan 状态改 review 中）
 
-# Step 5 · 测试
-> 安排测试并出测试报告
-
-# Step 6 · Review 收尾
+# Step 5 · 测试 + Review 收尾
+> （主 Agent 收到 coder 完成报告后立即调 reviewer）
 > review work/active/Search/search-history/plan-v1.0.0.md
+> （reviewer 负责三板斧中的编译 / Lint / 测试）
+
+# Step 6 · 打回修复（如有 P0/P1）
+> 修复 review 打回问题
+> （coder 升修订号 → 修复 → 状态改 review 中 → 主 Agent 立即再调 reviewer）
+
+# Step 7 · 签收归档
+> 这个 plan 可以签收了吗？
+> （reviewer 确认 P0/P1 关闭、P1 后续 plan 已创建后，只保留最终 plan 并归档）
 ```

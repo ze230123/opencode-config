@@ -125,6 +125,8 @@ Swift-Code-Review     ❌
 bash scripts/verify-structure.sh
 ```
 
+脚本会同时检查：每个 Skill 至少 3 个 Positive + 3 个 Negative 用例、跨文件 skill/模板引用是否存在、agent 是否使用 V2 `permissions`、模板是否出现伪状态。缺测试或悬空引用会直接失败（不再是警告）。
+
 ## 5. Discovery 验证
 
 ### 5.1 验证目的

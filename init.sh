@@ -1,11 +1,11 @@
 #!/bin/bash
-# opencode 项目初始化脚本
+# opencode 项目初始化脚本（OpenCode V2）
 # 将团队 opencode 配置复制到目标项目
 # 用法:
 #   本地: ./init.sh /path/to/project
 #   远程: curl -sL https://raw.githubusercontent.com/ze230123/opencode-config/main/init.sh | bash -s /path/to/project
 # 选项:
-#   --all-skills    跳过 skill 选择，安装全部 skill（用于非交互/CI 场景）
+#   --all-skills    非交互模式：安装全部 skill，跳过所有提问（用于 CI）
 
 set -e
 
@@ -16,11 +16,15 @@ while [ $# -gt 0 ]; do
     --all-skills) ALL_SKILLS=1 ;;
     --help|-h)
       echo "用法: init.sh [--all-skills] [目标目录]"
-      echo "  --all-skills    跳过 skill 选择，安装全部 skill"
+      echo "  --all-skills    非交互模式：安装全部 skill，跳过所有提问"
       exit 0
       ;;
     -*) echo "未知选项: $1" >&2; exit 1 ;;
-    *) [ -z "$TARGET" ] && TARGET="$1" ;;
+    *)
+      if [ -z "$TARGET" ]; then
+        TARGET="$1"
+      fi
+      ;;
   esac
   shift
 done
@@ -46,112 +50,391 @@ else
   CLEANUP=1
 fi
 
-echo "==> 初始化 opencode 配置到 ${TARGET}"
+echo "==> 初始化 OpenCode V2 配置到 ${TARGET}"
 
-# .opencode/workflow.md（工作流约束）
-if [ -f "${SCRIPT_DIR}/workflow.md" ]; then
-  mkdir -p "${TARGET}/.opencode"
-  if [ -f "${TARGET}/.opencode/workflow.md" ]; then
-    cp "${SCRIPT_DIR}/workflow.md" "${TARGET}/.opencode/workflow.md"
-    echo "  更新 .opencode/workflow.md"
+# 交互模式检测：--all-skills 或无可用终端时自动降级为非交互
+INTERACTIVE=1
+if [ "${ALL_SKILLS}" = "1" ]; then
+  INTERACTIVE=0
+fi
+if [ "${INTERACTIVE}" = "1" ] && ! (exec 9</dev/tty) 2>/dev/null; then
+  INTERACTIVE=0
+  echo "  未检测到可用终端，自动切换非交互模式"
+fi
+
+OPENCODE_DIR="${TARGET}/.opencode"
+MANIFEST="${OPENCODE_DIR}/.opencode-config-manifest"
+MANIFEST_NEW="${OPENCODE_DIR}/.opencode-config-manifest.new"
+
+# ------------------------------------------------------------
+# 1. opencode.json（V2：instructions + mcp.servers.xcode）
+# ------------------------------------------------------------
+CFG=""
+for c in "${TARGET}/.opencode/opencode.jsonc" "${TARGET}/.opencode/opencode.json" \
+         "${TARGET}/opencode.jsonc" "${TARGET}/opencode.json"; do
+  if [ -f "$c" ]; then CFG="$c"; break; fi
+done
+
+if [ -z "${CFG}" ]; then
+  CFG="${TARGET}/opencode.json"
+  cat > "${CFG}" << 'OPENCODE_EOF'
+{
+  "$schema": "https://opencode.ai/config.json",
+  "mcp": {
+    "servers": {
+      "xcode": {
+        "type": "local",
+        "command": [
+          "xcrun",
+          "mcpbridge"
+        ]
+      }
+    }
+  },
+  "instructions": [
+    ".opencode/workflow.md",
+    "PROFILE.md"
+  ]
+}
+OPENCODE_EOF
+  echo "  生成 opencode.json（V2）"
+else
+  if MERGE_OUT=$(python3 - "${CFG}" << 'PYEOF'
+import json, shutil, sys
+
+path = sys.argv[1]
+raw = open(path).read()
+
+def strip_jsonc(s):
+    """去掉 // 与 /* */ 注释，并删除对象/数组末尾逗号，兼容 JSONC。"""
+    out = []
+    i = 0
+    in_str = False
+    esc = False
+    while i < len(s):
+        c = s[i]
+        if in_str:
+            out.append(c)
+            if esc:
+                esc = False
+            elif c == '\\':
+                esc = True
+            elif c == '"':
+                in_str = False
+            i += 1
+            continue
+        if c == '"':
+            in_str = True
+            out.append(c)
+            i += 1
+            continue
+        if c == '/' and i + 1 < len(s):
+            if s[i + 1] == '/':
+                while i < len(s) and s[i] != '\n':
+                    i += 1
+                continue
+            if s[i + 1] == '*':
+                i += 2
+                while i + 1 < len(s) and not (s[i] == '*' and s[i + 1] == '/'):
+                    i += 1
+                i += 2
+                continue
+        out.append(c)
+        i += 1
+
+    s = ''.join(out)
+    out = []
+    i = 0
+    in_str = False
+    esc = False
+    while i < len(s):
+        c = s[i]
+        if in_str:
+            out.append(c)
+            if esc:
+                esc = False
+            elif c == '\\':
+                esc = True
+            elif c == '"':
+                in_str = False
+            i += 1
+            continue
+        if c == '"':
+            in_str = True
+            out.append(c)
+            i += 1
+            continue
+        if c == ',':
+            j = i + 1
+            while j < len(s) and s[j] in ' \t\r\n':
+                j += 1
+            if j < len(s) and s[j] in '}]':
+                i += 1
+                continue
+        out.append(c)
+        i += 1
+    return ''.join(out)
+
+try:
+    cfg = json.loads(raw)
+except json.JSONDecodeError:
+    try:
+        cfg = json.loads(strip_jsonc(raw))
+    except Exception as e:
+        print(f"error:{e}")
+        sys.exit(1)
+
+changed = False
+
+instructions = cfg.get('instructions')
+if instructions is None:
+    instructions = []
+elif isinstance(instructions, str):
+    instructions = [instructions]
+elif not isinstance(instructions, list):
+    print("error:instructions 不是数组")
+    sys.exit(1)
+for item in ('.opencode/workflow.md', 'PROFILE.md'):
+    if item not in instructions:
+        instructions.append(item)
+        changed = True
+cfg['instructions'] = instructions
+
+mcp = cfg.get('mcp')
+if not isinstance(mcp, dict):
+    mcp = {}
+servers = mcp.get('servers')
+if not isinstance(servers, dict):
+    servers = {}
+
+# 旧版 V1 的 mcp.xcode 迁移到 mcp.servers.xcode
+legacy = mcp.get('xcode')
+if isinstance(legacy, dict) and 'xcode' not in servers:
+    servers['xcode'] = legacy
+    changed = True
+if 'xcode' in mcp:
+    mcp.pop('xcode', None)
+    changed = True
+
+if 'xcode' not in servers:
+    servers['xcode'] = {'type': 'local', 'command': ['xcrun', 'mcpbridge']}
+    changed = True
+mcp['servers'] = servers
+cfg['mcp'] = mcp
+
+if '$schema' not in cfg:
+    cfg['$schema'] = 'https://opencode.ai/config.json'
+    changed = True
+
+if changed:
+    shutil.copyfile(path, path + '.bak')
+    with open(path, 'w') as f:
+        json.dump(cfg, f, indent=2, ensure_ascii=False)
+        f.write('\n')
+    print('updated')
+else:
+    print('exists')
+PYEOF
+  ); then
+    case "${MERGE_OUT}" in
+      updated) echo "  更新 ${CFG#"${TARGET}"/}（instructions + mcp.servers.xcode；原文件备份为 $(basename "${CFG}").bak）" ;;
+      exists) : ;;
+      *) echo "  ${MERGE_OUT}" ;;
+    esac
   else
-    cp "${SCRIPT_DIR}/workflow.md" "${TARGET}/.opencode/workflow.md"
-    echo "  复制 .opencode/workflow.md（工作流约束）"
+    echo "  错误: 无法解析 ${CFG#"${TARGET}"/}"
+    echo "  ${MERGE_OUT}"
+    echo "  请将目标配置文件改为合法 JSON/JSONC 后重试；本次未复制任何文件。"
+    exit 1
   fi
 fi
 
-# .opencode/agents
-mkdir -p "${TARGET}/.opencode/agents"
-for old in "${TARGET}/.opencode/agents/"*.md; do
-  [ -f "$old" ] && [ ! -f "${SCRIPT_DIR}/agents/$(basename "$old")" ] && rm "$old" && echo "  删除 agents/$(basename "$old")（源中已不存在）"
-done
+mkdir -p "${OPENCODE_DIR}" "${TARGET}/work/template"
+
+# ------------------------------------------------------------
+# 2. 按 manifest 清理源中已删除的旧文件（保留项目自定义文件）
+# ------------------------------------------------------------
+if [ -f "${MANIFEST}" ]; then
+  while IFS= read -r rel || [ -n "${rel}" ]; do
+    if [ -z "${rel}" ]; then continue; fi
+    case "${rel}" in
+      .opencode/agents/*.md)
+        if [ ! -f "${SCRIPT_DIR}/agents/$(basename "${rel}")" ]; then
+          rm -f "${TARGET}/${rel}"
+          echo "  清理 ${rel}（源中已不存在）"
+        fi
+        ;;
+      .opencode/skills/*/SKILL.md)
+        name="$(basename "$(dirname "${rel}")")"
+        if [ ! -f "${SCRIPT_DIR}/skills/${name}/SKILL.md" ]; then
+          rm -f "${TARGET}/${rel}"
+          rmdir "$(dirname "${TARGET}/${rel}")" 2>/dev/null || true
+          echo "  清理 ${rel}（源中已不存在）"
+        fi
+        ;;
+      .opencode/workflow.md)
+        if [ ! -f "${SCRIPT_DIR}/workflow.md" ]; then
+          rm -f "${TARGET}/${rel}"
+          echo "  清理 ${rel}（源中已不存在）"
+        fi
+        ;;
+      .opencode/agents-guide.md)
+        if [ ! -f "${SCRIPT_DIR}/agents-guide.md" ]; then
+          rm -f "${TARGET}/${rel}"
+          echo "  清理 ${rel}（源中已不存在）"
+        fi
+        ;;
+      work/template/*.md)
+        if [ ! -f "${SCRIPT_DIR}/work/template/$(basename "${rel}")" ]; then
+          rm -f "${TARGET}/${rel}"
+          echo "  清理 ${rel}（源中已不存在）"
+        fi
+        ;;
+      work/README.md)
+        if [ ! -f "${SCRIPT_DIR}/work/README.md" ]; then
+          rm -f "${TARGET}/${rel}"
+          echo "  清理 ${rel}（源中已不存在）"
+        fi
+        ;;
+    esac
+  done < "${MANIFEST}"
+fi
+
+# ------------------------------------------------------------
+# 3. .opencode/workflow.md、agents、agents-guide
+# ------------------------------------------------------------
+if [ -f "${SCRIPT_DIR}/workflow.md" ]; then
+  cp "${SCRIPT_DIR}/workflow.md" "${OPENCODE_DIR}/workflow.md"
+  echo "  复制 .opencode/workflow.md（工作流约束）"
+fi
+
+mkdir -p "${OPENCODE_DIR}/agents"
 for f in "${SCRIPT_DIR}/agents/"*.md; do
-  [ -f "$f" ] && cp "$f" "${TARGET}/.opencode/agents/" && echo "  复制 agents/$(basename "$f")"
+  [ -f "$f" ] || continue
+  cp "$f" "${OPENCODE_DIR}/agents/"
+  echo "  复制 agents/$(basename "$f")"
 done
 
-# image-reader 视觉模型配置（从全局配置读取模型列表，交互选择后注入 frontmatter）
-IMAGE_READER_MD="${TARGET}/.opencode/agents/image-reader.md"
-if [ "${ALL_SKILLS}" = "1" ]; then
+# image-reader 视觉模型配置（交互式；从全局配置读取 V2 providers / V1 provider）
+IMAGE_READER_MD="${OPENCODE_DIR}/agents/image-reader.md"
+if [ "${INTERACTIVE}" != "1" ]; then
   echo "  image-reader 模型配置跳过（非交互模式，继承 primary 模型）"
 else
   GLOBAL_CFG=""
   for cfg in ~/.config/opencode/opencode.json ~/.config/opencode/opencode.jsonc; do
-    [ -f "$cfg" ] && GLOBAL_CFG="$cfg" && break
+    if [ -f "$cfg" ]; then
+      GLOBAL_CFG="$cfg"
+      break
+    fi
   done
-  if [ -n "$GLOBAL_CFG" ]; then
-    MODELS=$(python3 - "$GLOBAL_CFG" <<'PYEOF' 2>/dev/null || true
-import json, re, sys
+
+  MODELS=""
+  if [ -n "${GLOBAL_CFG}" ]; then
+    MODELS=$(python3 - "${GLOBAL_CFG}" << 'PYEOF' 2>/dev/null || true
+import json, sys
+
 raw = open(sys.argv[1]).read()
+
+def strip_jsonc(s):
+    out = []
+    i = 0
+    in_str = False
+    esc = False
+    while i < len(s):
+        c = s[i]
+        if in_str:
+            out.append(c)
+            if esc:
+                esc = False
+            elif c == '\\':
+                esc = True
+            elif c == '"':
+                in_str = False
+            i += 1
+            continue
+        if c == '"':
+            in_str = True
+            out.append(c)
+            i += 1
+            continue
+        if c == '/' and i + 1 < len(s):
+            if s[i + 1] == '/':
+                while i < len(s) and s[i] != '\n':
+                    i += 1
+                continue
+            if s[i + 1] == '*':
+                i += 2
+                while i + 1 < len(s) and not (s[i] == '*' and s[i + 1] == '/'):
+                    i += 1
+                i += 2
+                continue
+        out.append(c)
+        i += 1
+    return ''.join(out)
+
 try:
     cfg = json.loads(raw)
 except json.JSONDecodeError:
-    def _strip(s):
-        out=[]; i=0; st=False; esc=False
-        while i < len(s):
-            c = s[i]
-            if st:
-                if esc: esc=False
-                elif c == '\\': esc=True
-                elif c == '"': st=False
-                out.append(c); i+=1; continue
-            if c == '"': st=True; out.append(c); i+=1; continue
-            if c == '/' and i+1 < len(s):
-                if s[i+1] == '/':
-                    while i < len(s) and s[i] != '\n': i+=1
-                    continue
-                if s[i+1] == '*':
-                    i+=2
-                    while i+1 < len(s) and not (s[i]=='*' and s[i+1]=='/'): i+=1
-                    i+=2; continue
-            out.append(c); i+=1
-        return ''.join(out)
-    cfg = json.loads(_strip(raw))
+    cfg = json.loads(strip_jsonc(raw))
+
 out = []
 for k in ('model', 'small_model'):
     v = cfg.get(k)
     if isinstance(v, str) and v:
         out.append((v, v, 0))
-for pid, pcfg in (cfg.get('provider') or {}).items():
-    for mid, m in ((pcfg or {}).get('models') or {}).items():
-        name = (m or {}).get('name') or mid
-        inp = ((m or {}).get('modalities') or {}).get('input') or []
-        out.append((f'{pid}/{mid}', name, 1 if 'image' in inp else 0))
+
+# V2 用 providers，V1 用 provider；两者都读，兼容过渡期配置
+for key in ('providers', 'provider'):
+    for pid, pcfg in (cfg.get(key) or {}).items():
+        for mid, m in ((pcfg or {}).get('models') or {}).items():
+            m = m or {}
+            name = m.get('name') or mid
+            caps = (m.get('capabilities') or {})
+            mods = (m.get('modalities') or {})
+            inputs = caps.get('input') or mods.get('input') or []
+            out.append((f'{pid}/{mid}', name, 1 if 'image' in inputs else 0))
+
 seen = set()
 for i, n, v in out:
-    if i in seen: continue
+    if i in seen:
+        continue
     seen.add(i)
     print(f'{i}\t{n}\t{v}')
 PYEOF
 )
-  else
-    MODELS=""
   fi
+
   echo ""
   echo "==> image-reader 视觉模型配置"
-  if [ -n "$MODELS" ]; then
+  if [ -n "${MODELS}" ]; then
     MODEL_IDS=()
     i=0
     while IFS=$'\t' read -r id name vis; do
-      [ -z "$id" ] && continue
+      if [ -z "$id" ]; then continue; fi
       MODEL_IDS+=("$id")
       i=$((i+1))
-      tag=""
-      [ "$vis" = "1" ] && tag="  [视觉]"
+      if [ "$vis" = "1" ]; then
+        tag="  [视觉]"
+      else
+        tag=""
+      fi
       printf "  [%d] %-42s %s%s\n" "$i" "$id" "$name" "$tag"
-    done <<< "$MODELS"
+    done <<< "${MODELS}"
     echo "  （输入序号选择，建议选 [视觉] 标注的；留空=跳过，继承 primary 模型）"
-    read -p "  选择: " sel </dev/tty
+    read -p "  选择: " sel </dev/tty || true
     if [ -n "$sel" ]; then
       case "$sel" in
         *[!0-9]*) echo "  忽略无效输入: $sel" ;;
         *)
           if [ "$sel" -ge 1 ] 2>/dev/null && [ "$sel" -le "${#MODEL_IDS[@]}" ] 2>/dev/null; then
             CHOSEN_MODEL="${MODEL_IDS[$((sel-1))]}"
-            python3 - "${IMAGE_READER_MD}" "${CHOSEN_MODEL}" <<'PYEOF' 2>/dev/null || true
+            python3 - "${IMAGE_READER_MD}" "${CHOSEN_MODEL}" << 'PYEOF' 2>/dev/null || true
 import re, sys
+
 p, mid = sys.argv[1], sys.argv[2]
 s = open(p).read()
 fm = re.compile(r'(\A---\n)(.*?)(\n---)', re.S)
+
 def repl(m):
     head, body, tail = m.group(1), m.group(2), m.group(3)
     if re.search(r'^model:', body, re.M):
@@ -161,6 +444,7 @@ def repl(m):
     else:
         body = body + '\nmodel: ' + mid
     return head + body + tail
+
 s = fm.sub(repl, s, count=1)
 open(p, 'w').write(s)
 PYEOF
@@ -174,32 +458,34 @@ PYEOF
       echo "  image-reader 未配置 model（继承 primary）"
     fi
   else
-    echo "  未读取到全局配置中的模型（~/.config/opencode/opencode.json）"
+    echo "  未读取到全局配置中的模型（~/.config/opencode/opencode.json(c)）"
     echo "  跳过——image-reader 将继承 primary 模型（需该模型支持视觉，否则手动配置 model）"
   fi
 fi
 
-# .opencode/agents-guide.md
-[ -f "${SCRIPT_DIR}/agents-guide.md" ] && cp "${SCRIPT_DIR}/agents-guide.md" "${TARGET}/.opencode/" && echo "  复制 agents-guide.md"
+if [ -f "${SCRIPT_DIR}/agents-guide.md" ]; then
+  cp "${SCRIPT_DIR}/agents-guide.md" "${OPENCODE_DIR}/"
+  echo "  复制 agents-guide.md"
+fi
 
-# .opencode/skills
-mkdir -p "${TARGET}/.opencode/skills"
+# ------------------------------------------------------------
+# 4. Skills（交互式选择；非交互安装全部）
+# ------------------------------------------------------------
+mkdir -p "${OPENCODE_DIR}/skills"
 
-# 收集源中的 skill 列表及其简短描述（取 description 第一个中文句号前的内容）
 SKILL_NAMES=()
 SKILL_SUMMARIES=()
 for d in "${SCRIPT_DIR}/skills/"*/; do
   [ -d "$d" ] || continue
   name="$(basename "$d")"
   summary="$(awk -F'"' '/^description:/{print $2; exit}' "${d}SKILL.md" 2>/dev/null | awk -F'。' '{print $1}')"
-  [ -z "$summary" ] && summary="(无描述)"
+  if [ -z "$summary" ]; then summary="(无描述)"; fi
   SKILL_NAMES+=("$name")
   SKILL_SUMMARIES+=("$summary")
 done
 
-# 决定安装哪些 skill（SELECTED_STR 用首尾空格包裹，便于 case 匹配）
 SELECTED_STR=""
-if [ "${ALL_SKILLS}" = "1" ] || [ ${#SKILL_NAMES[@]} -eq 0 ]; then
+if [ "${INTERACTIVE}" != "1" ] || [ ${#SKILL_NAMES[@]} -eq 0 ]; then
   for name in "${SKILL_NAMES[@]}"; do SELECTED_STR="${SELECTED_STR} ${name}"; done
 else
   echo ""
@@ -209,7 +495,7 @@ else
   for i in "${!SKILL_NAMES[@]}"; do
     printf "  [%d] %-22s %s\n" "$((i+1))" "${SKILL_NAMES[$i]}" "${SKILL_SUMMARIES[$i]}"
   done
-  read -p "  选择: " selection </dev/tty
+  read -p "  选择: " selection </dev/tty || true
   if [ -z "$selection" ]; then
     for name in "${SKILL_NAMES[@]}"; do SELECTED_STR="${SELECTED_STR} ${name}"; done
   else
@@ -230,56 +516,71 @@ else
 fi
 SELECTED_STR=" ${SELECTED_STR} "
 
-# 清理：源中已不存在的目录（与用户选择无关，源删了才删）
-for old in "${TARGET}/.opencode/skills/"*/; do
-  [ -d "$old" ] || continue
-  oldname="$(basename "$old")"
-  if [ ! -d "${SCRIPT_DIR}/skills/${oldname}" ]; then
-    rm -rf "$old" && echo "  删除 skills/${oldname}（源中已不存在）"
+# plan 模板标记为「必须」的两个 skill 强制安装，避免 plan 要求加载但文件不存在
+for mandatory in coding-standards naming-conventions; do
+  if [ -d "${SCRIPT_DIR}/skills/${mandatory}" ]; then
+    case "${SELECTED_STR}" in
+      *" ${mandatory} "*) ;;
+      *)
+        SELECTED_STR="${SELECTED_STR}${mandatory} "
+        echo "  强制安装 skills/${mandatory}（plan 模板要求）"
+        ;;
+    esac
   fi
 done
 
-# 安装选中的 skill；未选中的保留不动
+# 只安装选中的 skill；未选中的保留不动
 for i in "${!SKILL_NAMES[@]}"; do
   name="${SKILL_NAMES[$i]}"
   case "${SELECTED_STR}" in
     *" ${name} "*)
-      mkdir -p "${TARGET}/.opencode/skills/${name}"
-      cp "${SCRIPT_DIR}/skills/${name}/SKILL.md" "${TARGET}/.opencode/skills/${name}/"
+      mkdir -p "${OPENCODE_DIR}/skills/${name}"
+      cp "${SCRIPT_DIR}/skills/${name}/SKILL.md" "${OPENCODE_DIR}/skills/${name}/"
       echo "  复制 skills/${name}/SKILL.md"
       ;;
   esac
 done
 
-# work/template（统一工作目录模板）
+# ------------------------------------------------------------
+# 5. work/template、work/README.md
+# ------------------------------------------------------------
 mkdir -p "${TARGET}/work/template"
-for old in "${TARGET}/work/template/"*.md; do
-  [ -f "$old" ] && [ ! -f "${SCRIPT_DIR}/work/template/$(basename "$old")" ] && rm "$old" && echo "  删除 work/template/$(basename "$old")（源中已不存在）"
-done
 for f in "${SCRIPT_DIR}/work/template/"*.md; do
-  [ -f "$f" ] && cp "$f" "${TARGET}/work/template/" && echo "  复制 work/template/$(basename "$f")"
+  [ -f "$f" ] || continue
+  cp "$f" "${TARGET}/work/template/"
+  echo "  复制 work/template/$(basename "$f")"
 done
 
-# work/README.md（工作目录说明，覆盖更新）
 if [ -f "${SCRIPT_DIR}/work/README.md" ]; then
-  mkdir -p "${TARGET}/work"
   cp "${SCRIPT_DIR}/work/README.md" "${TARGET}/work/README.md"
   echo "  复制 work/README.md（工作目录说明）"
 fi
 
-# .gitignore 确保 tmp/（临时文件目录：截图/素材落点，与 work/ 结构化文档目录无关）
+# ------------------------------------------------------------
+# 6. .gitignore（tmp/ 与个人 PROFILE.md）
+# ------------------------------------------------------------
 GITIGNORE="${TARGET}/.gitignore"
-if grep -qE '^[[:space:]]*/?tmp/?[[:space:]]*$' "${GITIGNORE}" 2>/dev/null; then
-  :
-elif [ -f "${GITIGNORE}" ]; then
-  printf '\n# opencode 临时文件目录（截图/素材等，与 work/ 结构化文档无关）\ntmp/\n' >> "${GITIGNORE}"
-  echo "  .gitignore 追加 tmp/（临时文件目录）"
-else
-  printf '# opencode 临时文件目录（截图/素材等，与 work/ 结构化文档无关）\ntmp/\n' > "${GITIGNORE}"
-  echo "  生成 .gitignore（含 tmp/）"
-fi
+ensure_ignore() {
+  pattern="$1"
+  comment="$2"
+  if [ -f "${GITIGNORE}" ] && grep -qxF "${pattern}" "${GITIGNORE}"; then
+    return 0
+  fi
+  if [ ! -f "${GITIGNORE}" ] || [ ! -s "${GITIGNORE}" ]; then
+    printf '# %s\n%s\n' "${comment}" "${pattern}" >> "${GITIGNORE}"
+  else
+    printf '\n# %s\n%s\n' "${comment}" "${pattern}" >> "${GITIGNORE}"
+  fi
+  echo "  .gitignore 追加 ${pattern}"
+}
 
-# 清理旧版分散模板目录（plans/template、reviews/template 已并入 work/template）
+ensure_ignore "tmp/" "opencode 临时文件目录（截图/素材等，与 work/ 结构化文档无关）"
+ensure_ignore "PROFILE.md" "个人配置（init.sh 生成，不随团队共享）"
+ensure_ignore "opencode.json*.bak" "init.sh 改写配置前的备份"
+
+# ------------------------------------------------------------
+# 7. 清理旧版分散模板目录（plans/template、reviews/template）
+# ------------------------------------------------------------
 for old_dir in "plans/template" "reviews/template"; do
   if [ -d "${TARGET}/${old_dir}" ]; then
     rm -rf "${TARGET}/${old_dir}"
@@ -297,13 +598,23 @@ for parent in "plans" "reviews"; do
   fi
 done
 
-# PROFILE.md
+# ------------------------------------------------------------
+# 8. PROFILE.md（个人文件；非交互时生成占位）
+# ------------------------------------------------------------
 if [ ! -f "${TARGET}/PROFILE.md" ]; then
-  echo ""
-  echo "==> 配置个人信息"
-  read -p "  你的名字（如：小明）: " PROFILE_NAME </dev/tty
-  read -p "  你的称呼（如：明哥）: " PROFILE_NICKNAME </dev/tty
-  [ -z "${PROFILE_NICKNAME}" ] && PROFILE_NICKNAME="${PROFILE_NAME}"
+  if [ "${INTERACTIVE}" = "1" ]; then
+    echo ""
+    echo "==> 配置个人信息"
+    read -p "  你的名字（如：小明）: " PROFILE_NAME </dev/tty || true
+    read -p "  你的称呼（如：明哥）: " PROFILE_NICKNAME </dev/tty || true
+  else
+    PROFILE_NAME="开发者"
+    PROFILE_NICKNAME="开发者"
+    echo ""
+    echo "==> 非交互模式：生成 PROFILE.md 占位（请后续填写名字/称呼）"
+  fi
+  if [ -z "${PROFILE_NAME}" ]; then PROFILE_NAME="开发者"; fi
+  if [ -z "${PROFILE_NICKNAME}" ]; then PROFILE_NICKNAME="${PROFILE_NAME}"; fi
 
   if [ -f "${SCRIPT_DIR}/PROFILE.example.md" ]; then
     sed -e "s|{名字}|${PROFILE_NAME}|g" -e "s|{称呼}|${PROFILE_NICKNAME}|g" \
@@ -323,67 +634,63 @@ if [ ! -f "${TARGET}/PROFILE.md" ]; then
 PROFILEEOF
     echo "  生成 PROFILE.md（精简版，建议补全）"
   fi
+
 fi
 
-# opencode.json
-OPENCODE_JSON="${TARGET}/opencode.json"
-if [ -f "${OPENCODE_JSON}" ]; then
-  UPDATED=$(python3 -c "
-import json
-try:
-  cfg = json.load(open('${OPENCODE_JSON}'))
-  changed = False
-  instr = cfg.get('instructions', [])
-  for item in ['.opencode/workflow.md', 'PROFILE.md']:
-    if item not in instr:
-      instr.append(item)
-      changed = True
-  cfg['instructions'] = instr
-  mcp = cfg.get('mcp', {})
-  if 'xcode' not in mcp:
-    mcp['xcode'] = {'type': 'local', 'command': ['xcrun', 'mcpbridge']}
-    cfg['mcp'] = mcp
-    changed = True
-  if changed:
-    json.dump(cfg, open('${OPENCODE_JSON}', 'w'), indent=2, ensure_ascii=False)
-    print('updated')
-  else:
-    print('exists')
-except Exception:
-  print('error')
-" 2>/dev/null || echo "error")
-  if [ "${UPDATED}" = "updated" ]; then
-    echo "  更新 opencode.json（已添加 .opencode/workflow.md / PROFILE.md / xcode mcp）"
-  elif [ "${UPDATED}" = "error" ]; then
-    echo "  警告: opencode.json 解析失败，请手动配置"
+if [ -d "${TARGET}/.git" ] && command -v git >/dev/null 2>&1; then
+  if git -C "${TARGET}" ls-files --error-unmatch PROFILE.md >/dev/null 2>&1; then
+    echo "  提示: PROFILE.md 已被 git 跟踪，建议执行 git rm --cached PROFILE.md"
   fi
-else
-  cat > "${OPENCODE_JSON}" << 'OPENCODE_EOF'
-{
-  "$schema": "https://opencode.ai/config.json",
-  "mcp": {
-    "xcode": {
-      "type": "local",
-      "command": [
-        "xcrun",
-        "mcpbridge"
-      ]
-    }
-  },
-  "instructions": [
-    ".opencode/workflow.md",
-    "PROFILE.md"
-  ]
-}
-OPENCODE_EOF
-  echo "  生成 opencode.json"
 fi
+
+# ------------------------------------------------------------
+# 9. MEMORY.md（团队经验库；仅当不存在时创建）
+# ------------------------------------------------------------
+if [ ! -f "${TARGET}/MEMORY.md" ] && [ -f "${SCRIPT_DIR}/MEMORY.example.md" ]; then
+  cp "${SCRIPT_DIR}/MEMORY.example.md" "${TARGET}/MEMORY.md"
+  echo "  生成 MEMORY.md（团队经验库，基于 MEMORY.example.md）"
+fi
+
+# ------------------------------------------------------------
+# 10. 写入 manifest（记录本次分发的文件，供下次安全清理）
+# ------------------------------------------------------------
+: > "${MANIFEST_NEW}"
+add_manifest() {
+  printf '%s\n' "$1" >> "${MANIFEST_NEW}"
+}
+
+for f in "${SCRIPT_DIR}/agents/"*.md; do
+  if [ ! -f "$f" ]; then continue; fi
+  rel=".opencode/agents/$(basename "$f")"
+  if [ -f "${TARGET}/${rel}" ]; then add_manifest "${rel}"; fi
+done
+if [ -f "${TARGET}/.opencode/workflow.md" ]; then add_manifest ".opencode/workflow.md"; fi
+if [ -f "${TARGET}/.opencode/agents-guide.md" ]; then add_manifest ".opencode/agents-guide.md"; fi
+
+for d in "${SCRIPT_DIR}/skills/"*/; do
+  if [ ! -d "$d" ]; then continue; fi
+  name="$(basename "$d")"
+  rel=".opencode/skills/${name}/SKILL.md"
+  if [ -f "${TARGET}/${rel}" ]; then add_manifest "${rel}"; fi
+done
+
+for f in "${SCRIPT_DIR}/work/template/"*.md; do
+  if [ ! -f "$f" ]; then continue; fi
+  rel="work/template/$(basename "$f")"
+  if [ -f "${TARGET}/${rel}" ]; then add_manifest "${rel}"; fi
+done
+if [ -f "${TARGET}/work/README.md" ]; then add_manifest "work/README.md"; fi
+
+sort -u "${MANIFEST_NEW}" -o "${MANIFEST_NEW}"
+mv "${MANIFEST_NEW}" "${MANIFEST}"
 
 # 清理临时克隆
-[ -n "${CLEANUP}" ] && rm -rf "${SCRIPT_DIR}"
+if [ -n "${CLEANUP}" ]; then
+  rm -rf "${SCRIPT_DIR}"
+fi
 
 echo "==> 完成"
 echo ""
 echo "后续步骤:"
-echo "  1. 确保 .opencode/ 已加入 git"
+echo "  1. 确保 .opencode/、AGENTS.md、MEMORY.md 已加入 git（PROFILE.md 已被 gitignore）"
 echo "  2. 运行 opencode 开始使用"

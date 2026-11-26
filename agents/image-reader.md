@@ -63,9 +63,9 @@ permissions:
 model: <provider/model-id>
 ```
 
-推荐支持视觉的模型：`tokenhub/glm-5.3-flash`（当前配置，2026-11-24 实测读图通过）。注：`tokenhub/glm-5.3` 不支持图片输入；`tokenhub/kimi-k3` 因免费额度耗尽未验证。
-
-> 或由 `init.sh` 安装时从全局配置交互选择（自动标注支持视觉的模型，见 `AGENTS.md` 分发契约）。
+> OpenCode V2 从全局配置 `providers.*.models` 读取模型，按 `capabilities.input` 是否包含 `image` 判断视觉能力。`init.sh` 安装时会交互读取这些字段并标注 `[视觉]`；非交互模式（`--all-skills` 或无 tty）跳过，继承 primary。
+>
+> 推荐选带 `[视觉]` 标注的模型；不要盲目选只有文本输入的模型。
 
 ## 约束
 

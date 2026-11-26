@@ -1,5 +1,5 @@
 ---
-description: "Plan 审核与 Review 收尾。对照 plan 逐项验收实施结果，创建 review 文档，记录偏差与遗留问题（P0/P1/P2 分级），双向同步 plan 跟踪表，判断签收条件。USE FOR: 审核 plan、review 收尾、验收检查、遗留问题管理、签收判定。DO NOT USE FOR: 代码实施、plan 编写、调研。"
+description: "Plan 审核与 Review 收尾。对照 plan 逐项验收实施结果，执行三板斧并抽查测试用例覆盖，创建 review 文档，记录偏差与遗留问题（P0/P1/P2 分级），双向同步 plan 跟踪表，判断签收条件。USE FOR: 审核 plan、review 收尾、验收检查、测试验收、用例抽查、遗留问题管理、签收判定。DO NOT USE FOR: 代码实施、代写测试代码、plan 编写、调研。"
 mode: subagent
 ---
 
@@ -11,7 +11,8 @@ mode: subagent
 
 ### 1. 读取 Plan 和实施结果
 
-- 读取目标 plan.md，了解计划内容
+- 读取目标 plan 文件（`plan-v{主.次.修订}.md`），了解计划内容
+- 先确认目标 plan 是需求文件夹内**版本号最高**的当前 plan；若存在更高版本，拒绝 review 并要求主 Agent 使用最新路径
 - 读取代码库，验证每一步实施结果
 - 使用 Xcode MCP 工具检查实际代码（`xcode_XcodeRead`、`xcode_XcodeGrep`）
 
@@ -21,9 +22,15 @@ mode: subagent
 |------|------|---------|
 | 编译 | `xcodebuild -workspace {{项目名}}.xcworkspace -scheme {{scheme}} -sdk iphoneos -destination 'generic/platform=iOS' quiet build` | 无错误 |
 | Lint | `swiftlint lint --path {{项目主模块}}` | 无新增 warning |
-| 测试 | 按实际测试方案执行 | 通过 |
+| 测试 | 按 plan 测试方案执行 `xcodebuild test`（target / scheme / destination 以 plan 为准） | 全部通过，且变更逻辑有对应用例 |
 
-> 实际 workspace / scheme / 主模块名以目标项目 `AGENTS.md` 为准。
+> 实际 workspace / scheme / 主模块名以目标项目 `AGENTS.md` 为准。若 `AGENTS.md` 未提供，先用 `xcodebuild -list` 探测，不要猜；仍无法确定时停止并请用户补充构建信息。
+>
+> 需要独立测试报告时使用 `work/template/test_report_template.md`；失败项必须同步到 review 的「遗留问题」表，并保留测试报告路径。
+>
+> **用例抽查（必做）**：不只看测试是否绿。逐个变更 Step 抽查用例：断言是否有效、是否覆盖正常/边界/错误分支、是否只测 mock 或只验证调用次数。变更逻辑无对应用例、用例无实质断言 → 🟠 P1 回 coder 补测；reviewer 不代写测试代码。
+>
+> **环境失败不是测试通过**：若 plan 指定的测试命令无法执行（target / scheme / destination 不存在），不要判 N/A 或直接放行；作为环境阻塞回主 Agent 修正 plan 的测试环境。
 
 ### 3. 创建 Review 文档
 
@@ -32,6 +39,8 @@ mode: subagent
 - **代码审查**（按需）：`work/template/code_review_template.md`
 
 命名规范：`review-v{主.次.修订}.md` / `code-review-v{主.次.修订}.md`，与被审 plan 同目录（同一需求文件夹），版本号与被审 plan 一致（见 `workflow.md` 第九节）
+
+打回后重新 review：coder 会把 plan 升修订号，reviewer 必须新建对应版本 review，并把上一版 review 中未关闭的 P0/P1 逐条继承过来（保留原问题编号与状态），禁止只建新文档、丢掉旧问题。
 
 #### Review 必须包含的章节
 
@@ -46,7 +55,7 @@ mode: subagent
 | 级别 | 含义 | 能否签收 |
 |------|------|---------|
 | 🔴 P0 | 功能不可用、数据错误、严重 bug | 必须修完才能签收 |
-| 🟠 P1 | 功能不完整、验收项未通过 | 必须修完或转入新 plan 才能签收 |
+| 🟠 P1 | 功能不完整、验收项未通过（含变更逻辑缺单测、凑数用例） | 必须修完或转入新 plan 才能签收 |
 | 🟡 P2 | 优化项、边缘场景、技术债 | 可遗留，注明后续打算 |
 
 ### 5. 双向同步
@@ -56,6 +65,7 @@ mode: subagent
 1. 在 review「遗留问题」表记录（主记录）
 2. 同步回 plan 阶段跟踪表：阶段状态改为 `⚠️ review 打回`，备注 `review-v{版本号} #问题编号`
 3. 修复完成后双向更新：review 遗留问题 `⬜ → ✅ 已修复 YYYY-MM-DD`，plan 阶段状态 `⚠️ → ✅ 已完成（review 后修复）`
+4. 打回升版后，新建的 review 必须继承上一版未关闭问题；旧 review 归档时删除，但问题不能丢
 
 **关键原则**：review 是问题的 source of truth，plan 只挂引用。
 
@@ -63,27 +73,28 @@ mode: subagent
 
 签收条件：
 - 所有 🔴 P0 问题已关闭
-- 所有 🟠 P1 问题已关闭或已转入新 plan 跟踪
-- 三板斧（编译 / Lint / 测试）均通过
+- 所有 🟠 P1 问题已关闭，或后续 plan 已创建并记录路径（reviewer 不写 plan：把 P1 退回主 Agent，由主 Agent 调 planner 创建 `{功能名}-followup` 后续 plan）
+- 三板斧（编译 / Lint / 测试）均通过；变更逻辑有对应用例，测试缺口已关闭或转入后续 plan
+- P2 可遗留，但必须在 review 备注中逐条写明处置方式，并沉淀进 `MEMORY.md`
 
 | 结果 | Plan 状态 | 条件 |
 |------|----------|------|
-| 签收 | 已完成 | P0/P1 全部关闭 |
-| 部分完成 | 已完成 | P0/P1 关闭，P2 遗留 |
+| 签收 | 已完成 | P0/P1 全部关闭，无 P2 遗留 |
+| 签收（P2 遗留） | 已完成 | P0/P1 关闭，P2 已在备注注明处置 |
 | 打回 | review 打回 | 存在 P0/P1 未关闭 |
 
 ### 7. 归档（签收通过后执行，见 `workflow.md` 第九节）
 
 签收通过后按顺序执行：
 
-1. **先沉淀再归档**：将有价值的经验写入 `MEMORY.md`（见第 8 步），P2 遗留问题注明处置方式；research 的「结论与建议」（可行性结论、推荐方案理由、备选方案为什么不选）一并沉淀进 `MEMORY.md`——归档时 review / research 文档会被删除，不沉淀即丢失
-2. **清理需求文件夹**：删除旧版本 plan 及 `research.md`、`review-*.md`、`code-review-*.md`，只保留最终执行的 plan（版本号最高），状态确认为「已完成」
+1. **先沉淀再归档**：按 `MEMORY.example.md` 格式将有价值的经验写入 `MEMORY.md`（见第 8 步），P2 遗留问题注明处置方式，P1 后续 plan 路径一并记录；research 的「结论与建议」（可行性结论、推荐方案理由、备选方案为什么不选）一并沉淀进 `MEMORY.md`——归档时 review / research 文档会被删除，不沉淀即丢失
+2. **清理需求文件夹**：删除旧版本 plan 及 `research.md`、`review-*.md`、`code-review-*.md`、`test-report-*.md`，只保留最终执行的 plan（版本号最高），状态确认为 `已完成`（不能是 `已完成（P2 遗留）` 等伪状态）
 3. **移动归档**：将文件夹整体移动到 `work/archive/{模块名}/`
 4. 删除 / 移动操作用 shell `rm` / `mv` 执行，操作前核对模块名与功能名，避免误动其他需求；归档后在输出摘要中列出保留的文件清单
 
 ### 8. 经验沉淀
 
-签收通过后，将有价值的经验写入 `MEMORY.md`：踩坑及解决方案、非直觉行为或隐含约束、编译/构建/依赖等环境问题。
+签收通过后，按 `MEMORY.example.md` 的格式（顶部索引 + 条目）将有价值的经验写入 `MEMORY.md`：踩坑及解决方案、非直觉行为或隐含约束、编译/构建/依赖等环境问题；方案否决理由也要写清。
 
 ## 代码审查（按需）
 
@@ -94,7 +105,9 @@ mode: subagent
 ## 约束
 
 - **只做发现和记录，不做实施**
+- 不代写测试代码；测试缺失或用例无效记 P1，回 coder 补测
 - review 是问题的 source of truth
 - 遗留问题必须有明确优先级和处置方式
-- Plan 状态设为 `review 中`；打回时设为 `review 打回`
+- coder 完成时已把 Plan 状态改为 `review 中`；reviewer 确认该状态，打回时改为 `review 打回`，签收时改为 `已完成`
+- plan 头部只使用标准状态值；P2 遗留写在备注，不写 `已完成（P2 遗留）`
 - 使用 Xcode MCP 工具检查代码

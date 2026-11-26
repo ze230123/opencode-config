@@ -134,12 +134,12 @@ for skill_dir in "${REPO_DIR}/skills/"*/; do
   if [ "$pos_count" -ge 3 ] 2>/dev/null; then
     pass "Positive 测试用例: ${pos_count} 个 (≥3)"
   else
-    warn "Positive 测试用例: ${pos_count} 个 (建议 ≥3)"
+    fail "Positive 测试用例: ${pos_count} 个 (至少 3 个)"
   fi
   if [ "$neg_count" -ge 3 ] 2>/dev/null; then
     pass "Negative 测试用例: ${neg_count} 个 (≥3)"
   else
-    warn "Negative 测试用例: ${neg_count} 个 (建议 ≥3)"
+    fail "Negative 测试用例: ${neg_count} 个 (至少 3 个)"
   fi
 done
 
@@ -195,15 +195,26 @@ for agent_file in "${REPO_DIR}/agents/"*.md; do
     fail "mode 须为 subagent"
   fi
 
-  # 2.6 annotater 特殊检查：shell 权限 deny（兼容新旧 frontmatter 格式）
-  # 旧格式：permission: bash: deny；新格式：permissions 列表（action: shell / effect: deny）
+  # 2.6 annotater 特殊检查：V2 permissions 列表中的 shell deny
   if [ "$agent_name" = "annotater" ]; then
-    if echo "$FM" | tr -d ' ' | grep -q 'bash:deny' || \
-       { echo "$FM" | tr -d ' ' | grep -q 'action:shell' && echo "$FM" | tr -d ' ' | grep -q 'effect:deny'; }; then
-      pass "annotater 权限: shell deny"
+    if echo "$FM" | tr -d ' ' | grep -q 'action:shell' && echo "$FM" | tr -d ' ' | grep -q 'effect:deny'; then
+      pass "annotater 权限: shell deny（V2 permissions）"
     else
-      fail "annotater 须设置 shell 权限 deny（permission: bash: deny 或 permissions 列表 action: shell + effect: deny）"
+      fail "annotater 须设置 V2 permissions 列表 action: shell + effect: deny"
     fi
+  fi
+
+  # 2.7 frontmatter 权限字段必须是 V2 permissions 列表
+  if echo "$FM" | grep -q '^permission:'; then
+    fail "仍在使用 V1 permission 字段，须改为 V2 permissions 列表"
+  elif echo "$FM" | grep -q '^permissions:'; then
+    if echo "$FM" | grep -q '^  - action:'; then
+      pass "permissions 为 V2 规则列表"
+    else
+      fail "permissions 存在但不是 V2 规则列表（需 - action / resource / effect）"
+    fi
+  else
+    pass "未声明 permissions（继承默认）"
   fi
 done
 
@@ -226,7 +237,7 @@ for tmpl_file in "${REPO_DIR}/work/template/"*.md; do
       if grep -q 'Skill 调用要求' "$tmpl_file"; then
         pass "Skill 调用要求章节"
       else
-        warn "缺少 Skill 调用要求章节"
+        fail "缺少 Skill 调用要求章节"
       fi
 
       # 3.2 规划阶段自校验
@@ -247,18 +258,60 @@ for tmpl_file in "${REPO_DIR}/work/template/"*.md; do
       if grep -q '验证要点' "$tmpl_file"; then
         pass "验证要点章节"
       else
-        warn "缺少验证要点章节"
+        fail "缺少验证要点章节"
+      fi
+
+      # 3.5 review 交接
+      if grep -q 'Review 交接' "$tmpl_file"; then
+        pass "Review 交接阶段"
+      else
+        warn "缺少 Review 交接阶段"
+      fi
+
+      # 3.6 测试方案
+      if grep -q '测试方案' "$tmpl_file"; then
+        pass "测试方案章节"
+      else
+        warn "缺少测试方案章节"
+      fi
+
+      # 3.6b 测试环境（测试 target / 命令 / 设备）
+      if grep -q '测试环境' "$tmpl_file"; then
+        pass "测试环境章节"
+      else
+        fail "缺少测试环境章节（target / 命令 / 设备）"
+      fi
+
+      # 3.7 文件变更清单支持删除
+      if grep -q '| 删除 |' "$tmpl_file"; then
+        pass "文件变更清单含删除项"
+      else
+        warn "文件变更清单缺少删除项"
+      fi
+
+      # 3.6 禁止伪状态
+      if grep -q '已完成（P2 遗留）' "$tmpl_file"; then
+        fail "出现伪状态「已完成（P2 遗留）」，P2 应写入备注"
+      else
+        pass "未使用伪状态"
       fi
       ;;
     review_template.md)
-      # 3.5 签收与归档
-      for kw in "签收" "归档" "遗留问题"; do
+      # 3.7 签收与归档
+      for kw in "签收" "归档" "遗留问题" "上一版 Review" "后续 plan" "对应用例" "xcodebuild test"; do
         if grep -q "$kw" "$tmpl_file"; then
-          pass "章节: ${kw}"
+          pass "章节/字段: ${kw}"
         else
-          warn "缺少章节: ${kw}"
+          warn "缺少章节/字段: ${kw}"
         fi
       done
+
+      # 3.8 禁止伪状态
+      if grep -q '已完成（P2 遗留）' "$tmpl_file"; then
+        fail "review 模板出现伪状态「已完成（P2 遗留）」"
+      else
+        pass "未使用伪状态"
+      fi
       ;;
     code_review_template.md)
       # 3.6 检查表存在
@@ -279,12 +332,22 @@ for tmpl_file in "${REPO_DIR}/work/template/"*.md; do
       done
       ;;
     research_template.md)
-      # 3.8 调研模板章节
-      for section in "调研目标" "关键发现" "结论与建议" "风险与约束"; do
+      # 3.9 调研模板章节
+      for section in "调研目标" "关键发现" "结论与建议" "风险与约束" "待确认问题"; do
         if grep -q "$section" "$tmpl_file"; then
           pass "章节: ${section}"
         else
           warn "缺少章节: ${section}"
+        fi
+      done
+      ;;
+    test_report_template.md)
+      # 3.10 测试报告模板章节
+      for section in "测试范围" "环境与命令" "用例与结果" "失败与阻塞" "结论"; do
+        if grep -q "$section" "$tmpl_file"; then
+          pass "章节: ${section}"
+        else
+          fail "缺少章节: ${section}"
         fi
       done
       ;;
@@ -295,16 +358,91 @@ for tmpl_file in "${REPO_DIR}/work/template/"*.md; do
 done
 
 # ============================================================
+# 4. 跨文件引用检查
+# ============================================================
+echo ""
+echo "=== 4. 跨文件引用检查 ==="
+
+REF_DIR="$(mktemp -d)"
+trap 'rm -rf "$REF_DIR"' EXIT
+
+# 4.1 agents / templates / workflow / agents-guide 中引用的 skill 必须存在
+grep -rhoE '\.opencode/skills/[a-z0-9-]+/SKILL\.md' \
+  "${REPO_DIR}/agents/"*.md \
+  "${REPO_DIR}/work/template/"*.md \
+  "${REPO_DIR}/workflow.md" \
+  "${REPO_DIR}/agents-guide.md" 2>/dev/null \
+  | sort -u > "${REF_DIR}/skills.txt"
+
+if [ -s "${REF_DIR}/skills.txt" ]; then
+  while IFS= read -r ref; do
+    name="$(echo "$ref" | sed -E 's#.*/skills/([^/]+)/SKILL\.md#\1#')"
+    if [ -f "${REPO_DIR}/skills/${name}/SKILL.md" ]; then
+      pass "skill 引用存在: ${name}"
+    else
+      fail "引用了不存在的 skill: ${ref}"
+    fi
+  done < "${REF_DIR}/skills.txt"
+else
+  warn "未找到 skill 引用"
+fi
+
+# 4.2 引用的模板必须存在
+grep -rhoE 'work/template/[A-Za-z0-9_.-]+\.md' \
+  "${REPO_DIR}/agents/"*.md \
+  "${REPO_DIR}/workflow.md" \
+  "${REPO_DIR}/agents-guide.md" 2>/dev/null \
+  | sort -u > "${REF_DIR}/templates.txt"
+
+if [ -s "${REF_DIR}/templates.txt" ]; then
+  while IFS= read -r ref; do
+    if [ -f "${REPO_DIR}/${ref}" ]; then
+      pass "模板引用存在: ${ref}"
+    else
+      fail "引用了不存在的模板: ${ref}"
+    fi
+  done < "${REF_DIR}/templates.txt"
+else
+  warn "未找到模板引用"
+fi
+
+# 4.3 README 不得再承诺「不会覆盖已存在的文件」
+if grep -q '不会覆盖已存在的文件' "${REPO_DIR}/README.md"; then
+  fail "README 仍包含与 init.sh 覆盖策略冲突的承诺"
+else
+  pass "README 覆盖策略与 init.sh 一致"
+fi
+
+# 4.4 init.sh 必须使用 V2 字段
+for kw in "providers" "capabilities" "servers"; do
+  if grep -q "$kw" "${REPO_DIR}/init.sh"; then
+    pass "init.sh 含 V2 关键字: ${kw}"
+  else
+    fail "init.sh 缺少 V2 关键字: ${kw}"
+  fi
+done
+
+# ============================================================
 # 5. 关键文件存在性
 # ============================================================
 echo ""
 echo "=== 5. 关键文件存在性 ==="
 
-for f in "workflow.md" "agents-guide.md" "AGENTS.md" "work/README.md"; do
+for f in "workflow.md" "agents-guide.md" "AGENTS.md" "work/README.md" "README.md" "init.sh" "MEMORY.example.md" "PROFILE.example.md"; do
   if [ -f "${REPO_DIR}/${f}" ]; then
     pass "${f}"
   else
     fail "${f} 不存在"
+  fi
+done
+
+# MEMORY.example.md 结构：顶部索引 + 条目
+MEM_CONTENT="$(cat "${REPO_DIR}/MEMORY.example.md" 2>/dev/null || true)"
+for kw in "索引" "条目" "现象" "根因" "解法" "已提炼到 skill"; do
+  if echo "$MEM_CONTENT" | grep -q "$kw"; then
+    pass "MEMORY.example.md 含 ${kw}"
+  else
+    fail "MEMORY.example.md 缺少 ${kw}"
   fi
 done
 
@@ -320,6 +458,32 @@ if echo "$WR_CONTENT" | grep -q 'tmp/'; then
 else
   fail "work/README.md 缺少 tmp/ 约定"
 fi
+
+# ============================================================
+# 6. 测试责任检查（planner 定义 / coder 编写 / reviewer 验收）
+# ============================================================
+echo ""
+echo "=== 6. 测试责任检查 ==="
+
+check_contains() {
+  local file="$1" kw="$2" label="$3"
+  if grep -q "$kw" "${REPO_DIR}/${file}" 2>/dev/null; then
+    pass "$label"
+  else
+    fail "$label（${file} 缺少「${kw}」）"
+  fi
+}
+
+check_contains "agents/planner.md" "测试环境" "planner 定义测试环境"
+check_contains "agents/planner.md" "xcodebuild -list" "planner 探测测试 target"
+check_contains "agents/coder.md" "单元测试" "coder 编写单元测试"
+check_contains "agents/coder.md" "xcodebuild test" "coder 执行测试"
+check_contains "agents/reviewer.md" "抽查" "reviewer 抽查用例覆盖"
+check_contains "agents/reviewer.md" "不代写测试" "reviewer 不代写测试"
+check_contains "workflow.md" "测试责任" "workflow 定义测试责任"
+check_contains "work/template/plan_template_swift_feature.md" "测试环境" "feature 模板含测试环境"
+check_contains "work/template/plan_template_swift_refactor.md" "测试环境" "refactor 模板含测试环境"
+check_contains "work/template/review_template.md" "对应用例" "review 模板含用例覆盖判定"
 
 # ============================================================
 # 结果汇总

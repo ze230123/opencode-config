@@ -1,6 +1,9 @@
 # 临时工作区（图片素材等，与 work/ 结构化文档目录无关）
 tmp/
 
+# 个人配置（init.sh 在目标项目生成，不随团队共享）
+PROFILE.md
+
 # opencode 本地搜索覆盖（不分发）
 .ignore
 

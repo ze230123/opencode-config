@@ -2,6 +2,8 @@
 
 团队共享的 OpenCode 配置，面向 Swift / iOS 项目，包含自定义 Agent、Skill、模板和工作流。
 
+> 基于 **OpenCode V2**（`permissions` 列表、`providers`、`mcp.servers`、`capabilities.input`）。V1 配置仍可读取，但本仓库只按 V2 维护。
+
 ## 快速初始化
 
 ### 新项目
@@ -12,6 +14,9 @@ curl -sL https://raw.githubusercontent.com/ze230123/opencode-config/main/init.sh
 
 # 方式二：本地脚本（可指定路径，默认为当前目录）
 ./init.sh /path/to/new-project
+
+# 方式三：CI / 非交互（安装全部 skill，跳过所有提问）
+./init.sh --all-skills /path/to/project
 ```
 
 ### 更新已有项目配置
@@ -28,8 +33,9 @@ git pull
 | `workflow.md` | 工作流约束（核心原则、协作流程、职责边界、上下文管理） |
 | `agents/` | 自定义 Agent（planner, annotater, coder, reviewer, image-reader） |
 | `skills/` | Skill 定义（coding-standards, naming-conventions, os-logger, urouter, network） |
-| `work/template/` | 模板（Swift Feature / Swift Refactor 计划、Research 调研、功能收尾 Review、代码审查） |
+| `work/template/` | 模板（Swift Feature / Swift Refactor 计划、Research 调研、功能收尾 Review、代码审查、测试报告） |
 | `work/README.md` | 工作目录 + `tmp/` 临时目录约定说明 |
+| `MEMORY.example.md` | 团队经验库示例（首次安装生成项目根 `MEMORY.md`） |
 | `agents-guide.md` | Agent 使用说明 |
 
 ## 初始化自动配置
@@ -38,11 +44,14 @@ git pull
 
 - 复制 `workflow.md` 到项目 `.opencode/workflow.md`（工作流约束）
 - 复制 Agent、Skill 到项目 `.opencode/` 目录；复制模板到项目 `work/template/`，复制工作目录说明到 `work/README.md`
-- 幂等配置目标项目 `.gitignore`：追加 `tmp/`（临时文件目录，截图/素材落点）
+- `coding-standards`、`naming-conventions` 被 plan 模板标记为「必须」，即使交互选择中未勾选也会强制安装，避免 coder 加载不到
+- 幂等配置目标项目 `.gitignore`：追加 `tmp/`（临时文件）、`PROFILE.md`（个人配置，不共享）、`opencode.json*.bak`（配置备份）
 - 自动清理目标项目中旧版的 `plans/template/`、`reviews/template/`（模板已并入 `work/template/`；`plans/`、`reviews/` 下的历史文档保留，需手动迁移到 `work/active/{模块名}/{功能名}/`）
-- 交互式为 `image-reader` 选择视觉模型（从全局配置读取，标注支持视觉的模型，注入 frontmatter；`--all-skills` 跳过）
-- 配置 `opencode.json`：添加 `.opencode/workflow.md` 和 `PROFILE.md` 到 instructions，添加 Xcode MCP
-- 交互式生成 `PROFILE.md`
+- 交互式为 `image-reader` 选择视觉模型：从 V2 全局配置 `providers.*.models` 读取，按 `capabilities.input` 标注 `[视觉]` 后注入 frontmatter；`--all-skills` 或无 tty 时跳过（继承 primary）
+- 配置 `opencode.json(c)`（V2）：写入 `.opencode/workflow.md` 和 `PROFILE.md` 到 `instructions`，并在 `mcp.servers.xcode` 添加 Xcode MCP；支持 JSONC，改写前备份为 `.bak`（改写后的文件是标准 JSON，原注释只保留在备份里），解析失败直接报错退出
+- 生成 `PROFILE.md`（个人配置）与 `MEMORY.md`（团队经验库，仅当不存在时创建）
+- 用 `.opencode/.opencode-config-manifest` 记录已分发文件：源中删除的旧文件会被清理，项目自己新增的 agent / skill / template 不会被误删
+- `--all-skills` 或无可用终端时自动进入非交互模式，不会卡在 `PROFILE.md` 提问
 
 `workflow.md` 与 `AGENTS.md` 各司其职：
 - **`.opencode/workflow.md`** — 团队通用的工作流约束（init.sh 复制，Agent 必须遵守）
@@ -52,10 +61,33 @@ git pull
 
 ## 更新配置
 
-修改此仓库后，团队成员 pull 并重新运行 `init.sh` 即可同步。再次安装时会自动清理源中已不存在的旧文件（如 agent 改名后旧文件会被删除）。
+修改此仓库后，团队成员 pull 并重新运行 `init.sh` 即可同步。再次安装会覆盖源仓库分发的文件，并按 `.opencode/.opencode-config-manifest` 清理源中已删除的旧文件；**项目自己新增的 agent / skill / template 不在 manifest 中，会被保留**。
 
-项目级自定义配置：直接修改项目内对应文件，init.sh 不会覆盖已存在的文件。
+覆盖策略：
+
+| 目标 | 再次安装时 |
+|------|-----------|
+| `.opencode/workflow.md`、`.opencode/agents/*.md`、`.opencode/agents-guide.md` | 总是覆盖 |
+| `.opencode/skills/<name>/SKILL.md` | 选中的覆盖，未选中的保留 |
+| `work/template/*.md`、`work/README.md` | 总是覆盖 |
+| `PROFILE.md`、`MEMORY.md` | 仅当不存在时创建，永不覆盖 |
+| `opencode.json(c)` | 合并 `instructions` 与 `mcp.servers.xcode`，不删除其他配置 |
+| `.gitignore` | 幂等追加 `tmp/`、`PROFILE.md`、`opencode.json*.bak` |
+
+> 想保留本地修改：不要直接改分发文件，改到项目自定义文件里；或先提交到本仓库再走 `init.sh` 同步。
 
 ## PROFILE.md
 
 初始化时会交互式询问名字和称呼，自动生成项目根目录的 `PROFILE.md`。已有 PROFILE.md 则跳过，不会覆盖。
+
+`PROFILE.md` 是**个人文件**（名字、称呼、个人偏好），`init.sh` 会把它写入目标项目的 `.gitignore`，不随团队共享。如果它已经被 git 跟踪，请执行：
+
+```bash
+git rm --cached PROFILE.md
+```
+
+非交互安装（`--all-skills` 或无 tty）会生成“开发者”占位内容，后续手动改成自己的名字/称呼即可。
+
+## MEMORY.md
+
+`MEMORY.md` 是**团队共享**的经验库，`init.sh` 首次安装时从 `MEMORY.example.md` 生成一次，之后永不覆盖，建议提交到 git。格式为“顶部索引 + 按日期/模块的条目”，由 reviewer 签收归档时和主 Agent 直通道排障后写入。
