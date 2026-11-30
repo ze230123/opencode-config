@@ -508,6 +508,125 @@ check_contains "work/template/plan_template_swift_refactor.md" "metadata.scope" 
 check_contains "init.sh" "SKILL_SCOPES" "init.sh 按 scope 强制安装 core"
 
 # ============================================================
+# 7. 需求澄清规则检查
+# ============================================================
+echo ""
+echo "=== 7. 需求澄清规则检查 ==="
+
+check_contains "workflow.md" "澄清结论卡" "workflow 定义澄清结论卡"
+check_contains "workflow.md" "问题分流" "workflow 定义问题分流"
+check_contains "workflow.md" "先取证再追问" "workflow 要求先取证再追问"
+check_contains "workflow.md" "假设 + 风险 + 建议" "workflow 定义 2 轮后出口"
+check_contains "workflow.md" "需求缺口回流" "workflow 定义需求缺口回流"
+check_contains "workflow.md" "结论卡随任务下传" "workflow 要求结论卡随任务下传"
+check_contains "agents/planner.md" "澄清结论卡" "planner 以澄清结论卡为需求背景来源"
+check_contains "agents-guide.md" "澄清结论卡" "agents-guide 镜像澄清结论卡"
+
+# ============================================================
+# 8. 证据规则检查
+# ============================================================
+echo ""
+echo "=== 8. 证据规则检查 ==="
+
+check_contains "workflow.md" "证据规则" "workflow 定义证据规则"
+check_contains "workflow.md" "禁止快照" "workflow 定义禁止快照"
+check_contains "workflow.md" "门禁必须能失败" "workflow 定义门禁可失败"
+check_contains "workflow.md" "⚠️ 未执行" "workflow 定义未执行降级标记"
+check_contains "work/template/plan_template_swift_feature.md" "现状基线" "feature 模板含现状基线"
+check_contains "work/template/plan_template_swift_refactor.md" "现状基线" "refactor 模板含现状基线"
+check_contains "agents/planner.md" "基线采集" "planner 采集现状基线"
+check_contains "agents/planner.md" "禁止快照" "planner 禁止快照"
+check_contains "agents/reviewer.md" "门禁负向测试" "reviewer 做门禁负向测试"
+check_contains "agents/reviewer.md" "未验证项必须关闭" "reviewer 关闭未验证项"
+
+# ============================================================
+# 9. 批次 2 规则检查
+# ============================================================
+echo ""
+echo "=== 9. 批次 2 规则检查 ==="
+
+check_contains "workflow.md" "git add -A work/" "workflow 归档后同步 git 索引"
+check_contains "agents/reviewer.md" "git add -A work/" "reviewer 归档后同步 git 索引"
+check_contains "agents/reviewer.md" "纯改动任务" "reviewer 纯改动任务白名单判定"
+check_contains "agents/planner.md" "体量预算" "planner 约束 plan 体量"
+check_contains "agents/coder.md" "首步复测基线" "coder 首步复测基线"
+check_contains "agents/annotater.md" "断言附证据" "annotater 断言附证据"
+check_contains "agents-guide.md" "高频失效模式" "agents-guide 高频失效模式"
+check_contains "init.sh" "保留已有模型配置" "init 保留 image-reader 已有模型"
+
+# ============================================================
+# 10. 上下文预算与归档策略检查
+# ============================================================
+echo ""
+echo "=== 10. 上下文预算与归档策略检查 ==="
+
+check_contains "workflow.md" "三层上下文预算" "workflow 定义三层上下文预算"
+check_contains "workflow.md" "review 满 3 轮" "workflow 定义 review 轮次上限"
+check_contains "work/README.md" "保留最终 plan + 最终 review + research" "work/README 归档保留审计证据"
+check_contains "agents/reviewer.md" "保留最终 plan + 最终 review + research" "reviewer 归档保留审计证据"
+check_contains "skills/network/SKILL.md" "references/" "network skill 使用渐进披露"
+check_contains "skills/os-logger/SKILL.md" "references/" "os-logger skill 使用渐进披露"
+check_contains "skills/urouter/SKILL.md" "references/" "urouter skill 使用渐进披露"
+
+# 通用 skill 不得写死具体项目值
+if grep -qE 'com\.eagersoft|优志愿' "${REPO_DIR}/skills/"*/SKILL.md "${REPO_DIR}/skills/"*/references/*.md 2>/dev/null; then
+  fail "skill 仍写死具体项目值（应移到 MEMORY.md「项目版值」）"
+else
+  pass "skill 未写死具体项目值"
+fi
+
+# SKILL.md 中引用的 references 文件必须存在
+for skill_file in "${REPO_DIR}/skills/"*/SKILL.md; do
+  [ -f "$skill_file" ] || continue
+  skill_dir="$(dirname "$skill_file")"
+  while IFS= read -r ref; do
+    if [ -f "${skill_dir}/${ref}" ]; then
+      pass "$(basename "$skill_dir") 引用存在: ${ref}"
+    else
+      fail "$(basename "$skill_dir") 引用了不存在的文件: ${ref}"
+    fi
+  done < <(grep -oE 'references/[A-Za-z0-9_.-]+\.md' "$skill_file" | sort -u)
+done
+
+# init.sh 分发 skill 目录下除 tests 外的全部文件
+if grep -q 'find "${src}" -type f' "${REPO_DIR}/init.sh"; then
+  pass "init.sh 分发 skill references"
+else
+  fail "init.sh 仍只复制 SKILL.md（references 不会分发）"
+fi
+
+# ============================================================
+# 11. Skill 代码块可编译性检查
+# ============================================================
+echo ""
+echo "=== 11. Skill 代码块检查 ==="
+
+SNIPPET_LOG="$(mktemp)"
+if bash "${SCRIPT_DIR}/check-snippets.sh" > "$SNIPPET_LOG" 2>&1; then
+  pass "Skill Swift 代码块语法/类型检查通过"
+else
+  fail "Skill Swift 代码块检查失败（详情见下方）"
+  tail -30 "$SNIPPET_LOG"
+fi
+rm -f "$SNIPPET_LOG"
+
+# ============================================================
+# 12. 触发规则一致性检查
+# ============================================================
+echo ""
+echo "=== 12. 触发规则一致性检查 ==="
+
+check_contains "workflow.md" "不直接调 coder" "workflow 禁止「执行」直接调 coder"
+check_contains "workflow.md" "image-reader" "workflow 职责表含 image-reader"
+check_contains "agents/annotater.md" "版本号最高" "annotater 校验最新版本"
+check_contains "agents/annotater.md" "首次放行" "annotater 放行边界与打回修复区分"
+check_contains "agents/coder.md" "首次实施必须由 annotater 放行" "coder 区分首次实施与打回修复"
+check_contains "agents/coder.md" "纯注释" "coder 纯改动任务禁用自动修复"
+check_contains "agents/reviewer.md" "Review 轮次" "reviewer 记录 review 轮次"
+check_contains "work/template/review_template.md" "Review 轮次" "review 模板记录 review 轮次"
+check_contains "work/README.md" "轮次口径" "work README 定义 review 轮次口径"
+
+# ============================================================
 # 结果汇总
 # ============================================================
 echo ""

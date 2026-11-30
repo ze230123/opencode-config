@@ -25,14 +25,14 @@
 | `MEMORY.md` | 战例档案——踩过什么坑 | **不注入**，顶部索引 → grep 按需读 | 踩坑实时记录（格式见 `MEMORY.example.md`） |
 | `.opencode/agents-guide.md`（本章） | 新人教材——团队怎么用这套体系 | **不注入**，纯人读 | 体系变化时同步 |
 
-分层逻辑：**注入层**（AGENTS + PROFILE + workflow，低频变化、每会话固定 ~400 行）→ **按需层**（skills + MEMORY，用了才花 token）→ **文档层**（agents-guide / docs / README，agent 不读）。
+分层逻辑：**注入层**（AGENTS + PROFILE + workflow，低频变化、每会话固定约 200 行）→ **按需层**（skills + MEMORY，用了才花 token）→ **文档层**（agents-guide / docs / README，agent 不读）。
 
 ### 改动落点判别树
 
 | 要加的东西 | 落点 |
 |---|---|
 | 任意 iOS 项目适用的规范 | skill 通用区 |
-| 本项目的实测值 / 惯例结论 | skill「项目版值」小节 |
+| 本项目的实测值 / 惯例结论 | `MEMORY.md`「项目版值」（skill 只留占位与指针） |
 | 坑的机制 / 过程 / 诊断细节 | MEMORY.md（结论同时提炼进 skill，原文留档） |
 | 每个会话必须知道的项目事实 | AGENTS.md |
 | 与用户个人相关的偏好 / 红线 / 裁决 | PROFILE.md |
@@ -48,8 +48,8 @@
 `.opencode/workflow.md` 是工作流约束文件，通过 `opencode.json` 的 `instructions` 注入所有 Agent 系统上下文。它定义了：
 
 - 核心原则、Agent 协作流程图（含需求澄清前置环节与直通道）、职责边界
-- 需求澄清与通道判定（主 Agent 职责）、Plan 状态生命周期、工作流触发规则
-- 上下文管理、目录结构
+- 需求澄清与通道判定（主 Agent 职责）、Plan 状态生命周期、强制闭环与 review 轮次上限
+- 上下文预算、证据规则、目录/命名/归档的硬约束（细则在 `work/README.md`）
 
 **与 AGENTS.md 的区别：**
 - `.opencode/workflow.md` — 团队通用的工作流**约束**（由 `init.sh` 复制，Agent 必须遵守）
@@ -60,12 +60,16 @@
 
 ### 需求澄清与通道判定（主 Agent 职责）
 
-完整规则见 `.opencode/workflow.md` 第三节。要点：**先澄清**（目标/边界/验收三点判定，不清则集中追问 ≤5 问 × ≤2 轮）→ **再判通道**（轻量改动走直通道，功能/重构走 Plan 通道）；用户明确指令优先（「直接改」/「出 plan」）。
+完整规则见 `.opencode/workflow.md` 第三节。要点：**先澄清**（目标/边界/验收三点判定，须可观察可复测；不清则集中追问 ≤5 问 × ≤2 轮；2 轮后改走「假设 + 风险 + 建议」；澄清结论卡回显确认，作为 plan「需求背景」输入）→ **再判通道**（轻量改动走直通道，功能/重构走 Plan 通道）；用户明确指令优先（「直接改」/「出 plan」）。
 
 | 示例场景 | 提示词 |
 |------|------|
 | 指定直通道 | `设置页标题文案改成「通用」，直接改` |
 | 指定 Plan 通道 | `这个 bug 涉及多模块，先规划再改` |
+
+### 证据规则（第七节）
+
+完整规则见 `.opencode/workflow.md` 第七节。要点：plan 里的**数字用命令现查、脚本实跑、示例可验证、门禁能失败**；无法执行的标 `⚠️ 未执行`，不得作为验收门禁。纯注释 / 文档 / 格式化任务禁用自动 fix，删除行按「授权改动清单」白名单判定。
 
 ---
 
@@ -81,7 +85,7 @@
 | **explore** | 内置 | 继承 primary | 只读 | 快速搜索代码库 |
 | **general** | 内置 | 继承 primary | 读写+执行 | 通用多步骤任务 |
 
-> 子代理默认在 frontmatter 不指定 `model`，继承调用它的 primary agent 模型。唯一例外是 **image-reader**：`init.sh` 会按需注入视觉模型；若未注入，则同样继承 primary（primary 必须支持视觉）。若需固定其他 agent 的模型，在 agent 文件加 `model: <provider/model-id>`。
+> 子代理默认在 frontmatter 不指定 `model`，继承调用它的 primary agent 模型。唯一例外是 **image-reader**：`init.sh` 会按需注入视觉模型；非交互下发时已有 `model` 保持不动，未注入则继承 primary（primary 必须支持视觉）。若需固定其他 agent 的模型，在 agent 文件加 `model: <provider/model-id>`。
 
 ### 配置层级
 
@@ -148,6 +152,7 @@ P1 后续 plan：创建 work/active/{模块}/{功能}-followup/plan-v1.0.0.md
 ### 触发方式
 
 - 用户要求批注 plan、审查计划、纠正假设、补充约束、画流程图解释、标记 don't implement yet 时触发
+- 用户对已批注的 plan 说「执行」时触发放行校验；注意「执行」不等于启动 coder
 
 ### 不要触发
 
@@ -203,7 +208,7 @@ P1 后续 plan：创建 work/active/{模块}/{功能}-followup/plan-v1.0.0.md
 | 部分采纳 | `🔴 第3条我不同意，原因是… 🟡 第5条调整成… 其他 OK` |
 | 推翻否决 | `否决那条不用换方案，按原方案来，因为…` |
 | 补充新发现 | `再加一条：这里要考虑离线场景` |
-| 直接拍板执行 | `执行` — 状态改实施中，启动实施 |
+| 直接拍板执行 | `执行` — annotater 做干净度校验；通过后状态改实施中并返回最新 plan 路径，再由主 Agent 调 coder |
 
 **决策回复（内联方式，直接写在 plan 中）：**
 
@@ -227,7 +232,7 @@ P1 后续 plan：创建 work/active/{模块}/{功能}-followup/plan-v1.0.0.md
 
 ### 触发方式
 
-- 用户要求执行 plan、实施代码、implement it all、mark completed 时触发
+- 用户要求实施 plan、写代码、implement it all、mark completed 时触发（plan 状态须为 `实施中`；「执行」先走 annotater 放行）
 
 ### 不要触发
 
@@ -249,7 +254,7 @@ P1 后续 plan：创建 work/active/{模块}/{功能}-followup/plan-v1.0.0.md
 
 | 场景 | 提示词 |
 |------|--------|
-| 启动实施 | `执行 work/active/Search/search-history/plan-v1.0.0.md` |
+| 启动实施 | `实施 work/active/Search/search-history/plan-v1.0.0.md`（plan 状态须为实施中；「执行」会先走 annotater 放行校验） |
 | 继续实施 | `implement it all, mark completed, don't stop` |
 | 从某步开始 | `从 Step 3 开始执行这个 plan` |
 | 修复打回 | `修复 work/active/Search/search-history/plan-v1.0.0.md 的 review 打回问题` |
@@ -261,7 +266,7 @@ P1 后续 plan：创建 work/active/{模块}/{功能}-followup/plan-v1.0.0.md
 
 ### 触发方式
 
-- 用户要求审核 plan、review 收尾、验收检查、测试验收、遗留问题管理、签收判定时触发
+- 用户要求实施后验收、review 收尾、验收检查、测试验收、遗留问题管理、签收判定、归档时触发
 
 ### 不要触发
 
@@ -275,12 +280,12 @@ P1 后续 plan：创建 work/active/{模块}/{功能}-followup/plan-v1.0.0.md
 → 创建 review 文档 → P0/P1/P2 分级 + 双向同步
 → 签收判定（P0/P1 未关闭打回；关闭则签收）
 → P1 需后续处理：退回主 Agent 调 planner 建 follow-up plan，路径记录后才签收
-→ 归档（只留最终 plan，文件夹移入 work/archive/）+ 按 MEMORY.example.md 沉淀
+→ 归档（保留最终 plan + review + research，文件夹移入 work/archive/）+ 按 MEMORY.example.md 沉淀
 ```
 
 > 打回后 coder 会升 plan 修订号；新 review 必须与新版 plan 同版本，并继承上一版未关闭问题。
 
-> 三板斧命令、问题分级、签收条件、双向同步、归档规则详见 `.opencode/agents/reviewer.md` 与 `workflow.md` 第九节。
+> 三板斧命令、问题分级、签收条件、双向同步、归档规则详见 `.opencode/agents/reviewer.md` 与 `.opencode/workflow.md` 第五、八节；同一需求 review 满 3 轮（一次 reviewer 调用并产出 review 文档 = 1 轮）仍未签收时，主 Agent 停止自动往返并交用户裁决。
 > 需要独立测试报告时使用 `work/template/test_report_template.md`，失败项同步进 review 遗留问题。
 
 ### 提示词示例
@@ -355,7 +360,6 @@ P1 后续 plan：创建 work/active/{模块}/{功能}-followup/plan-v1.0.0.md
 ---
 
 ## 九、Image Reader Agent — 图片读取分析
-
 ### 触发方式
 
 - 用户要求读取图片、分析截图、提取图片文字、比对 UI 前后差异时触发
@@ -448,5 +452,15 @@ model: <provider/model-id>
 
 # Step 7 · 签收归档
 > 这个 plan 可以签收了吗？
-> （reviewer 确认 P0/P1 关闭、P1 后续 plan 已创建后，只保留最终 plan 并归档）
+> （reviewer 确认 P0/P1 关闭、P1 后续 plan 已创建后，保留最终 plan + review + research 并归档）
 ```
+
+---
+
+## 十一、高频失效模式
+
+| 模式 | 典型症状 | 拦截点 |
+|------|---------|--------|
+| 写死可现算事实 | 计划 / 文档里的版本、行数、清单过期 | 证据规则·规则 2 |
+| 未执行的脚本当门禁 | 门禁跑出「通过」但事实错误 | 证据规则·规则 1 / 4 + reviewer 负向测试 |
+| 机械判定破坏纯改动 | 「删除行必须为 0」导致假失败 | 授权改动清单 + reviewer 白名单判定 |

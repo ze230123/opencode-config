@@ -3,7 +3,7 @@
 > **关联 Plan：** plan-v{{主.次.修订}}.md（同目录）
 > **关联 Review：** review-v{{主.次.修订}}.md（同目录）
 > **上一版 Code Review：** code-review-v{{上一版主.次.修订}}.md（打回场景填写；新版必须继承未关闭问题）
-> **规范依据：** `.opencode/skills/coding-standards/SKILL.md`、`.opencode/skills/naming-conventions/SKILL.md`
+> **规范依据：** `.opencode/skills/coding-standards/SKILL.md`、`.opencode/skills/comment-standards/SKILL.md`、`.opencode/skills/naming-conventions/SKILL.md`
 > **版本规则：** 与关联 plan 同版本；打回升版后新建对应版本，并继承未关闭问题
 > **审查基线：** {{branch / commit}}
 > **Reviewer：** {{reviewer 姓名 / AI}}
@@ -73,7 +73,7 @@
 
 ## 四、项目结构检查
 
-> 依据：`.opencode/skills/coding-standards/SKILL.md` §1
+> 依据：项目 `AGENTS.md`（目录速查 / 模块职责）
 
 | # | 检查项 | 状态 | 问题文件（若有） |
 |---|--------|------|----------------|
@@ -87,7 +87,7 @@
 
 ## 五、编码规范检查
 
-> 依据：`.opencode/skills/coding-standards/SKILL.md` §2
+> 依据：`.opencode/skills/coding-standards/SKILL.md` §1（代码可读性）
 
 | # | 检查项 | 状态 | 问题文件（若有） |
 |---|--------|------|----------------|
@@ -105,7 +105,7 @@
 
 ## 六、注释规范检查
 
-> 依据：`.opencode/skills/coding-standards/SKILL.md` §1
+> 依据：`.opencode/skills/comment-standards/SKILL.md`（注释唯一规范来源：格式、覆盖范围、严重度）
 
 | # | 检查项 | 状态 | 问题文件（若有） |
 |---|--------|------|----------------|
@@ -120,12 +120,15 @@
 | 5.9 | 修改代码后注释已同步更新（签名变→参数文档跟着改，逻辑变→行为说明跟着改） | ✅ / ❌ / N/A | |
 | 5.10 | 历史决策/业务上下文注释保留原因信息；原注释有误时追加 `// 纠正：` 而非覆盖 | ✅ / ❌ / N/A | |
 | 5.11 | 复杂逻辑有分段注释 | ✅ / ❌ / N/A | |
+| 5.12 | 自研公开 API 参数**全列**且写**内部名**、有返回值写 `- Returns:`（系统协议实现/系统类覆写豁免，口径同 `Scripts/doc_params.py`） | ✅ / ❌ / N/A | |
+| 5.13 | internal/private 带参数/返回值/抛错/副作用的方法有 `///` Summary | ✅ / ❌ / N/A | |
+| 5.14 | 紧凑式格式：Summary 与 `- Parameter(s):` 间无空行、`- Returns:`/`- Throws:` 各最多一个、DocC 关键字大写正确 | ✅ / ❌ / N/A | |
 
 ---
 
 ## 七、UI 布局检查
 
-> 依据：`.opencode/skills/coding-standards/SKILL.md` §3
+> 依据：`.opencode/skills/coding-standards/SKILL.md` §2（UI 布局规范）
 
 | # | 检查项 | 状态 | 问题文件（若有） |
 |---|--------|------|----------------|

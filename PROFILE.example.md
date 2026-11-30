@@ -33,7 +33,7 @@
 - **语法偏好：** 优先 trailing closure、`guard let` 早退、可选绑定；值类型（`struct`）优先于 `class`，除非需要引用语义
 - **现代特性：** 优先使用最新稳定版 Swift 特性，如 `if let` 简写（Swift 5.7+）、`any` 存在类型、structured concurrency（`async/await`、`Task`、`actor`）
 - **异步处理：** 倾向 `async/await`，避免回调地狱；本项目用 RxSwift 时按项目走，不强加个人偏好
-- **注释习惯：** 代码保持自解释，仅在复杂算法或 Hack 逻辑处写行内注释，注释一律使用中文；项目另有注释规范以 `coding-standards` skill 为准
+- **注释习惯：** 代码保持自解释，仅在复杂算法或 Hack 逻辑处写行内注释，注释一律使用中文；项目另有注释规范以 `comment-standards` skill 为准
 - **MARK 分段：** 按 `coding-standards` skill 的 MARK 规约组织代码结构
 
 ---

@@ -264,11 +264,14 @@ if [ -f "${MANIFEST}" ]; then
           echo "  清理 ${rel}（源中已不存在）"
         fi
         ;;
-      .opencode/skills/*/SKILL.md)
-        name="$(basename "$(dirname "${rel}")")"
-        if [ ! -f "${SCRIPT_DIR}/skills/${name}/SKILL.md" ]; then
+      .opencode/skills/*/*)
+        rest="${rel#.opencode/skills/}"
+        name="${rest%%/*}"
+        file="${rest#*/}"
+        if [ ! -f "${SCRIPT_DIR}/skills/${name}/${file}" ]; then
           rm -f "${TARGET}/${rel}"
           rmdir "$(dirname "${TARGET}/${rel}")" 2>/dev/null || true
+          rmdir "${TARGET}/.opencode/skills/${name}" 2>/dev/null || true
           echo "  清理 ${rel}（源中已不存在）"
         fi
         ;;
@@ -309,6 +312,38 @@ if [ -f "${SCRIPT_DIR}/workflow.md" ]; then
 fi
 
 mkdir -p "${OPENCODE_DIR}/agents"
+IMAGE_READER_MD="${OPENCODE_DIR}/agents/image-reader.md"
+
+# 写入/替换 image-reader frontmatter 的 model 字段
+write_image_reader_model() {
+  python3 - "$1" "$2" << 'PYEOF' 2>/dev/null || true
+import re, sys
+
+p, mid = sys.argv[1], sys.argv[2]
+s = open(p).read()
+fm = re.compile(r'(\A---\n)(.*?)(\n---)', re.S)
+
+def repl(m):
+    head, body, tail = m.group(1), m.group(2), m.group(3)
+    if re.search(r'^model:', body, re.M):
+        body = re.sub(r'^model:.*$', 'model: ' + mid, body, flags=re.M)
+    elif re.search(r'^mode: subagent$', body, re.M):
+        body = re.sub(r'(^mode: subagent$)', r'\1\nmodel: ' + mid, body, count=1, flags=re.M)
+    else:
+        body = body + '\nmodel: ' + mid
+    return head + body + tail
+
+s = fm.sub(repl, s, count=1)
+open(p, 'w').write(s)
+PYEOF
+}
+
+# 目标项目已有 model：非交互覆盖时保留，避免丢失视觉模型配置
+EXISTING_IMAGE_READER_MODEL=""
+if [ -f "${IMAGE_READER_MD}" ]; then
+  EXISTING_IMAGE_READER_MODEL="$(awk -F': *' '/^model:/{print $2; exit}' "${IMAGE_READER_MD}" | tr -d '\r')"
+fi
+
 for f in "${SCRIPT_DIR}/agents/"*.md; do
   [ -f "$f" ] || continue
   cp "$f" "${OPENCODE_DIR}/agents/"
@@ -316,9 +351,13 @@ for f in "${SCRIPT_DIR}/agents/"*.md; do
 done
 
 # image-reader 视觉模型配置（交互式；从全局配置读取 V2 providers / V1 provider）
-IMAGE_READER_MD="${OPENCODE_DIR}/agents/image-reader.md"
 if [ "${INTERACTIVE}" != "1" ]; then
-  echo "  image-reader 模型配置跳过（非交互模式，继承 primary 模型）"
+  if [ -n "${EXISTING_IMAGE_READER_MODEL}" ]; then
+    write_image_reader_model "${IMAGE_READER_MD}" "${EXISTING_IMAGE_READER_MODEL}"
+    echo "  image-reader 保留已有模型配置（${EXISTING_IMAGE_READER_MODEL}）"
+  else
+    echo "  image-reader 模型配置跳过（非交互模式，继承 primary 模型）"
+  fi
 else
   GLOBAL_CFG=""
   for cfg in ~/.config/opencode/opencode.json ~/.config/opencode/opencode.jsonc; do
@@ -428,26 +467,7 @@ PYEOF
         *)
           if [ "$sel" -ge 1 ] 2>/dev/null && [ "$sel" -le "${#MODEL_IDS[@]}" ] 2>/dev/null; then
             CHOSEN_MODEL="${MODEL_IDS[$((sel-1))]}"
-            python3 - "${IMAGE_READER_MD}" "${CHOSEN_MODEL}" << 'PYEOF' 2>/dev/null || true
-import re, sys
-
-p, mid = sys.argv[1], sys.argv[2]
-s = open(p).read()
-fm = re.compile(r'(\A---\n)(.*?)(\n---)', re.S)
-
-def repl(m):
-    head, body, tail = m.group(1), m.group(2), m.group(3)
-    if re.search(r'^model:', body, re.M):
-        body = re.sub(r'^model:.*$', 'model: ' + mid, body, flags=re.M)
-    elif re.search(r'^mode: subagent$', body, re.M):
-        body = re.sub(r'(^mode: subagent$)', r'\1\nmodel: ' + mid, body, count=1, flags=re.M)
-    else:
-        body = body + '\nmodel: ' + mid
-    return head + body + tail
-
-s = fm.sub(repl, s, count=1)
-open(p, 'w').write(s)
-PYEOF
+            write_image_reader_model "${IMAGE_READER_MD}" "${CHOSEN_MODEL}"
             echo "  image-reader model: ${CHOSEN_MODEL}"
           else
             echo "  序号超出范围，跳过"
@@ -541,9 +561,15 @@ for i in "${!SKILL_NAMES[@]}"; do
   name="${SKILL_NAMES[$i]}"
   case "${SELECTED_STR}" in
     *" ${name} "*)
-      mkdir -p "${OPENCODE_DIR}/skills/${name}"
-      cp "${SCRIPT_DIR}/skills/${name}/SKILL.md" "${OPENCODE_DIR}/skills/${name}/"
-      echo "  复制 skills/${name}/SKILL.md"
+      src="${SCRIPT_DIR}/skills/${name}"
+      dst="${OPENCODE_DIR}/skills/${name}"
+      mkdir -p "${dst}"
+      while IFS= read -r srcfile; do
+        relfile="${srcfile#${src}/}"
+        mkdir -p "$(dirname "${dst}/${relfile}")"
+        cp "${srcfile}" "${dst}/${relfile}"
+        echo "  复制 skills/${name}/${relfile}"
+      done < <(find "${src}" -type f ! -path "*/tests/*" ! -name ".DS_Store" | sort)
       ;;
   esac
 done
@@ -656,6 +682,8 @@ fi
 if [ ! -f "${TARGET}/MEMORY.md" ] && [ -f "${SCRIPT_DIR}/MEMORY.example.md" ]; then
   cp "${SCRIPT_DIR}/MEMORY.example.md" "${TARGET}/MEMORY.md"
   echo "  生成 MEMORY.md（团队经验库，基于 MEMORY.example.md）"
+elif [ -f "${TARGET}/MEMORY.md" ] && ! grep -q "## 项目版值" "${TARGET}/MEMORY.md"; then
+  echo "  提示: MEMORY.md 缺少「项目版值」小节——skill 已改为从 MEMORY 读取 subsystem / 路由 / 网络等项目常量，请按 MEMORY.example.md 补充"
 fi
 
 # ------------------------------------------------------------
@@ -677,8 +705,11 @@ if [ -f "${TARGET}/.opencode/agents-guide.md" ]; then add_manifest ".opencode/ag
 for d in "${SCRIPT_DIR}/skills/"*/; do
   if [ ! -d "$d" ]; then continue; fi
   name="$(basename "$d")"
-  rel=".opencode/skills/${name}/SKILL.md"
-  if [ -f "${TARGET}/${rel}" ]; then add_manifest "${rel}"; fi
+  while IFS= read -r srcfile; do
+    relfile="${srcfile#${d}}"
+    rel=".opencode/skills/${name}/${relfile}"
+    if [ -f "${TARGET}/${rel}" ]; then add_manifest "${rel}"; fi
+  done < <(find "$d" -type f ! -path "*/tests/*" ! -name ".DS_Store" | sort)
 done
 
 for f in "${SCRIPT_DIR}/work/template/"*.md; do

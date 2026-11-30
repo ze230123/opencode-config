@@ -5,6 +5,7 @@
 > **上一版 Review：** review-v{{上一版主.次.修订}}.md（打回场景填写；新版必须继承未关闭问题）  
 > **后续 Plan：** `work/active/{模块名}/{功能名}-followup/plan-v{版本}.md`（P1 转入时填写；没有则删除本行）  
 > **评审基线：** {{branch / commit}}  
+> **Review 轮次：** 第 {{N}} 轮（一次 reviewer 调用并成文记 1 轮；打回后的复审累加）  
 > **Reviewer：** {{reviewer 姓名 / AI}}  
 > **Review 日期：** {{YYYY-MM-DD}}
 
@@ -94,16 +95,16 @@
 
 **P2 遗留处置：** {{逐条写明「接受 / 后续观察 / 转技术债」，并说明已沉淀进 MEMORY.md}}
 
-**归档保留文件：** `plan-v{主.次.修订}.md`（其余 research/review/code-review 已清理）
+**归档保留文件：** `plan-v{主.次.修订}.md` + 最终 `review-v{主.次.修订}.md` + `research.md`（旧版 plan 与中间报告已清理）
 
 **签收日期：** {{YYYY-MM-DD}}
 
 **备注：** {{选填，如：P2 遗留问题已记录，不阻塞上线}}
 
-**归档**（签收后由 reviewer 执行，规则见 `workflow.md` 第九节）：
+**归档**（签收后由 reviewer 执行，规则见 `work/README.md`「版本号」「归档」）：
 
-1. 先沉淀：按 `MEMORY.example.md` 格式把经验、P2 处置、P1 后续 plan 路径写入 `MEMORY.md`；research 的「结论与建议」（可行性结论、推荐方案理由、备选方案为什么不选）一并沉淀——归档后本文件与 research.md 会被删除，不沉淀即丢失
-2. 清理需求文件夹：删除旧版本 plan 及 `research.md`、`review-*.md`、`code-review-*.md`、`test-report-*.md`，只保留最终执行的 plan（状态必须是 `已完成`）
+1. 先沉淀：按 `MEMORY.example.md` 格式把经验、P2 处置、P1 后续 plan 路径写入 `MEMORY.md`；research 的「结论与建议」（可行性结论、推荐方案理由、备选方案为什么不选）一并沉淀
+2. 清理需求文件夹：删除旧版 plan 及中间 `review-*.md`、`code-review-*.md`、`test-report-*.md`，**保留最终 plan + 最终 review + research**（状态必须是 `已完成`）
 3. 移动：文件夹整体移至 `work/archive/{模块名}/`
 
 ---

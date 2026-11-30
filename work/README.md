@@ -1,46 +1,99 @@
 # work/ — 工作目录说明
 
-> 面向人的导读。机器约束以 `.opencode/workflow.md` 第八节（目录结构）、第九节（命名规范）为准，本文档与之不一致时以 workflow 为准并修正本文档。
+> 面向人的完整规则。机器硬约束在 `.opencode/workflow.md` 第八节，本文档是它的展开；两者不一致时以 workflow 为准并修正本文档。
 
 ## 目录结构
 
 ```
 work/
-├── active/                  # 进行中（未归档）
-│   └── {模块名}/{功能名}/    # 一个需求一个文件夹
-│       ├── research.md              # 调研（唯一，无版本号）
+├── active/                        # 进行中（未归档）
+│   └── {模块名}/{功能名}/          # 一个需求一个文件夹
+│       ├── research.md            # 调研（唯一，无版本号；想法/探索阶段只有它）
 │       ├── plan-v{主.次.修订}.md    # 计划（升版产生新文件）
-│       ├── review-v{主.次.修订}.md  # 功能收尾（必须）
+│       ├── review-v{主.次.修订}.md  # 功能收尾 review（必须）
 │       ├── code-review-v{主.次.修订}.md  # 代码审查（按需）
 │       └── test-report-v{主.次.修订}.md  # 独立测试报告（按需）
-├── archive/                 # 已归档
-│   └── {模块名}/{功能名}/plan-v{主.次.修订}.md  # 只保留最终执行的 plan
-└── template/                # 模板（源模板覆盖更新；项目自定义模板保留）
+├── archive/                       # 已归档
+│   └── {模块名}/{功能名}/
+│       ├── plan-v{主.次.修订}.md    # 签收归档：保留最终执行的 plan
+│       ├── review-v{主.次.修订}.md  # 签收归档：保留最终 review（审计证据）
+│       ├── research.md            # 签收归档：保留调研结论
+│       └── ...                    # 已废弃归档：全量原样移入
+└── template/                      # 模板（源模板覆盖更新；项目自定义模板保留）
 ```
 
 项目根还有两个与工作流直接相关的文件：
 
 | 文件 | 归属 | 说明 |
 |------|------|------|
-| `MEMORY.md` | 团队共享（进 git） | 经验库；按 `MEMORY.example.md` 格式维护，顶部索引 + 按需 grep |
-| `PROFILE.md` | 个人（init.sh 写入 `.gitignore`） | 名字/称呼/个人偏好；不随团队共享 |
+| `MEMORY.md` | 团队共享（进 git） | 经验库；顶部索引 + 按需 grep，格式见 `MEMORY.example.md` |
+| `PROFILE.md` | 个人（init.sh 写入 `.gitignore`） | 名字 / 称呼 / 个人偏好；不随团队共享 |
+
+## 文件夹命名
+
+| 对象 | 格式 | 示例 |
+|------|------|------|
+| 需求文件夹 | `work/{active 或 archive}/{模块名}/{功能名}` | `work/active/Search/search-history` |
+| {模块名} | 业务模块名，UpperCamelCase，与项目模块一致 | `Search`、`Profile`、`Setting` |
+| 跨模块 / 全局需求 | 固定 `Common`（改动面 ≥2 模块或确属全局） | `work/active/Common/logger-refactor` |
+| {功能名} | kebab-case | `search-history` |
+| P1 后续 plan | 原功能名 + `-followup`（多个追加序号） | `search-history-followup` |
+
+> 可归入单一模块的需求禁止用 `Common`，防止沦为不好归类的垃圾抽屉。
+
+## 文件命名
+
+| 类型 | 格式 | 示例 |
+|------|------|------|
+| 计划 | `plan-v{主.次.修订}.md` | `plan-v1.0.0.md` |
+| 功能收尾 Review | `review-v{主.次.修订}.md` | `review-v1.0.0.md` |
+| 代码审查 | `code-review-v{主.次.修订}.md` | `code-review-v1.0.0.md` |
+| 测试报告 | `test-report-v{主.次.修订}.md` | `test-report-v1.0.0.md` |
+| 调研 | `research.md`（唯一，无版本号） | `research.md` |
+
+文件夹内文件名不带功能名前缀——目录已含「模块 / 功能」信息。
+
+## 版本号
+
+**格式**：`v{主.次.修订}`，初始 `v1.0.0`。升版 = 产生新文件，旧文件不再修改，暂留待归档清理。
+
+| 段 | 时机 | 示例 |
+|----|------|------|
+| 主版本 `x.0.0` | 推翻原方案重写 | `v1.3.0` → `v2.0.0` |
+| 次版本 `x.y.0` | 需求新增 / 变更、重构规划 | `v1.0.0` → `v1.1.0` |
+| 修订版本 `x.y.z` | 批注采纳、review 打回修复、实施补细节 | `v1.0.0` → `v1.0.1` |
+
+- 同一文件夹同时间只存在一个「当前版本」plan = 版本号最高者
+- 版本比较按语义逐段比较数值，**禁止按文件名字典序**（`v1.10.0` 高于 `v1.2.0`，字典序相反）
+- 禁止同功能名开并行文件夹：需求扩展升次版本，方向推翻升主版本
+- 升版后旧文件仅供追溯，禁止再修改
+
+**review 对齐**：`review` / `code-review` 版本号与关联 plan 一致、同目录。打回后 coder 升修订号，reviewer 必须新建对应版本 review，并把上一版未关闭的 P0/P1 逐条继承（保留编号与状态）。
+
+**P1 转新 plan**：reviewer 只退回主 Agent，由主 Agent 调 planner 在 `{功能名}-followup/` 建后续 plan；路径记录到原 review 与 `MEMORY.md` 后才允许签收。
+
+## 归档
+
+reviewer 签收后执行：
+
+1. **先沉淀**：按 `MEMORY.example.md` 将有价值经验写入 `MEMORY.md`（P2 处置、P1 后续 plan 路径、research 的「结论与建议」含备选方案否决理由）
+2. **自包含检查**：plan 不得依赖 `research.md` / `review-*.md` 的章节跳转；被引小节与「验收实测表（命令 + 输出 + 通过 / 不通过）」内联进 plan 附录。`research.md` 与最终 `review` 仍作为独立审计证据保留
+3. **清理**：删除旧版 plan、`code-review-*.md`、`test-report-*.md` 及中间 review；**保留最终 plan + 最终 review + research**
+4. **移动**：文件夹整体移到 `work/archive/{模块名}/`；已废弃需求全量移入，不删文件
+5. **git 索引**：`work/` 进 git 时跑 `git add -A work/`，再 `git status --short -- work/` 确认无 `AD` 残留；只动索引、禁止提交。`work/` 不入库（`git check-ignore -q work/`）时跳过
+6. 归档结果写入 reviewer 输出摘要（保留文件清单）
 
 ## 核心规则速查
 
-- **一个需求一个文件夹**：调研、计划、review 同处 `work/active/{模块名}/{功能名}/`，扩展需求在文件夹内升版本，不新开文件夹
-- **模块名** UpperCamelCase（与项目模块一致）；跨模块需求改动面 ≥2 个模块才用 `Common`，可归入单一模块的禁止用
-- **功能名** kebab-case，如 `search-history`
-- **版本号** `v{主.次.修订}`，初始 `v1.0.0`：主=推翻重写、次=需求变更、修订=修正；版本比较按语义逐段比较数值，禁止字典序
-- **review / code-review** 与关联 plan 同目录、版本号一致；打回后 plan 升修订号，新 review 必须继承上一版未关闭的 P0/P1
-- **单测随实现**：planner 在 plan 里探测测试 target、写明执行命令与用例清单，coder 每个 Step 实现后补/更新单测并跑 `xcodebuild test`（写法遵循 `testing-standards` skill），reviewer 只执行测试并抽查覆盖（缺失/凑数用例记 🟠 P1，不代写测试）；测试代码在项目测试 target，`test-report-*.md` 只是按需的独立报告
-- **状态值**：plan 头部只用 `规划中 / 实施中 / review 中 / review 打回 / 已完成 / 已废弃`；P2 遗留写在备注，不写 `已完成（P2 遗留）`
-- **P1 后续 plan**：需要转入新 plan 时，新建 `work/active/{模块名}/{功能名}-followup/`，路径记录在原 review 与 `MEMORY.md` 后才允许签收
-- **归档**：签收后只保留最终执行的 plan 移入 `work/archive/`；已废弃的文件夹全量移入；归档前按 `MEMORY.example.md` 格式把经验与 research「结论与建议」（含备选方案否决理由）沉淀进 `MEMORY.md`
+- **一个需求一个文件夹**：调研、计划、review 同处 `work/active/{模块名}/{功能名}/`，扩展需求在文件夹内升版本
+- **单测随实现**：planner 定义测试环境与用例清单，coder 每 Step 补 / 更新单测并跑 `xcodebuild test`，reviewer 只执行并抽查（写法遵循 `testing-standards` skill）
+- **状态值**：只用 `规划中 / 实施中 / review 中 / review 打回 / 已完成 / 已废弃`；P2 写备注，不写 `已完成（P2 遗留）`
+- **review 上限**：同一需求 review 满 3 轮仍未签收 → 主 Agent 停止自动往返，交用户裁决；轮次口径为「一次 reviewer 调用并产出 review 文档 = 1 轮」，计数写入 review 头部
 
 ## tmp/ — 临时文件目录
 
-项目根的 `tmp/` 是临时文件落点（截图、图片素材等），`init.sh` 已在 `.gitignore` 配置忽略：
+项目根 `tmp/` 是临时文件落点（截图、图片素材等），`init.sh` 已在 `.gitignore` 配置忽略：
 
 - **与 `work/` 无关**：`work/` 是结构化文档目录（进 git），`tmp/` 是临时区（不进 git）
-- 需要给 agent 提供截图/素材时丢进 `tmp/`，agent 会在项目根与 `tmp/` 查找
+- 需要给 agent 提供截图 / 素材时丢进 `tmp/`，agent 会在项目根与 `tmp/` 查找
 - 用时再建，不预创建；有价值的结论不留在 `tmp/`——沉淀进 `work/` 对应需求文件夹或 `MEMORY.md`
