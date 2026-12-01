@@ -46,6 +46,7 @@ nestedView.reload()                              // 触发重新布局
 
 **`NestedScrollManager` 全公开 API**（顶部有头视图的嵌套滚动管理）：
 
+<!-- snippet: skip （片段：API 签名速查，位于类型内部） -->
 ```swift
 public var betweenHeight: CGFloat = 0    // 头视图与子视图之间预留间距
 public init(mainScrollView: ScrollView, headerView: UIView, ignoreGestureViews: [UIScrollView?])
@@ -131,6 +132,7 @@ public protocol Delegate: AnyObject {
 
 **`Transitioner`**（present 转场代理）：
 
+<!-- snippet: skip （片段：API 签名速查，位于类型内部） -->
 ```swift
 public init(style: Style, canTapDismiss: Bool = true, closeBlock: (() -> Void)? = { })
 
@@ -161,6 +163,7 @@ present(vc, animated: true)
 
 ## 5. 轮播（BannerCycleView）
 
+<!-- snippet: skip （片段：API 签名速查，位于类型内部） -->
 ```swift
 public var downloader: BannerCycleImageDownloader?   // var：xib 场景构造后赋值
 public var timeInterval: TimeInterval = 3
@@ -200,6 +203,7 @@ delegate 回调（`didScrollTo` 有默认空实现，可不实现）：`bannerVi
 
 `public struct UDate`，全部静态方法；**时区取 `UBase.timeZone`（`dateFormatter` 静态共享实例，修改时区需重启进程）**：
 
+<!-- snippet: skip （片段：API 签名速查，位于类型内部） -->
 ```swift
 // 基础转换
 public static func string(from str: String?, format: String = "yyyy-MM-dd HH:mm") -> String
@@ -223,6 +227,7 @@ public static func diffMinutes(from start: String, to end: String) -> Int
 
 ## 8. Web 控制器（BaseWebViewController）
 
+<!-- snippet: skip （片段：API 签名速查，位于类型内部） -->
 ```swift
 public let webView: WKWebView        // lazy
 public let progressView: UIProgressView

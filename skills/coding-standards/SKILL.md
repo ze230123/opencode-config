@@ -172,6 +172,8 @@ extension ViewController {
 | 适配方式 | 说明 |
 |----------|------|
 | 基准宽度 | 375pt |
-| `FONT_RATIO(a:)` | 字号适配 |
-| `kAdaptedWith(_:)` | 宽度适配 |
-| `SCREEN_RATIO_CEIL(a:)` | 取整适配 |
+| `scaleW(_:)` / `Screen.scale(_:)` | 宽度适配（UBase 顶层函数 / `Screen` 静态方法，二者等价） |
+| `Screen.height(for:ratioWidth:ratioHeight:)` | 按宽高比计算高度 |
+| 字号 | UBase 无字号适配 API，用 `font.withSize(scaleW(n))` 等比缩放 |
+
+> 验证方式：`grep -n "func.*[Ss]cale" /Users/youzy/Eager/Frameworks/UBase/Sources/UBase/UBase.swift`。旧 API（`FONT_RATIO` / `kAdaptedWith` / `SCREEN_RATIO_CEIL`）在 UBase 源码中不存在，禁用。

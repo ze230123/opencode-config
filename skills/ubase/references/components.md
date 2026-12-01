@@ -8,6 +8,7 @@ HUD 全 API、Segment / 导航 / 搜索 / 标签 / 按钮系 / 布局组件，�
 
 `public struct UHUD`，全部静态调用。三个视图类型（`loadViewType` / `errorViewType` / `emptyViewType`）的赋值前置检查见 `references/setup.md` §3。
 
+<!-- snippet: skip （片段：API 签名速查，位于类型内部） -->
 ```swift
 // 1. 错误提示（ErrorViewType 展示 + 重试）
 public static func showError(_ error: Error, inView: UIView?, handler: ErrorHandler?)
@@ -95,6 +96,7 @@ self.uNavigationBar.isHidden = false
 
 **USearchBarView**（搜索框，`NibLoadable` + `Nestedable`）：
 
+<!-- snippet: skip （片段：API 签名速查，位于类型内部） -->
 ```swift
 public init(height: CGFloat)
 public func configure(placeholder: String?, color: UIColor? = nil)
@@ -110,6 +112,7 @@ public protocol Delegate: AnyObject {
 
 **UMenuView**（顶部横向菜单条，`Nestedable`）：
 
+<!-- snippet: skip （片段：API 签名速查，位于类型内部） -->
 ```swift
 public func addButton(title: String,
                       dataType: DotMenuButton.DataType = .none,

@@ -8,6 +8,7 @@
 
 ## 1. UIColor（`Extensions/UIColor+Extension.swift`）
 
+<!-- snippet: skip （片段：API 签名速查，位于类型内部） -->
 ```swift
 public convenience init(hex: Int, alpha: CGFloat = 1)   // 0xE9302D
 public convenience init(hex: String)                    // "#E9302D" 与 "E9302D" 均可
@@ -26,6 +27,7 @@ let bg = UIColor(hex: "#F2F2F2")
 
 **Alert 弹窗（`UIViewController+Alert.swift`）**：
 
+<!-- snippet: skip （片段：API 签名速查，位于类型内部） -->
 ```swift
 public func show(_ title: String = "",
                  message: String,
