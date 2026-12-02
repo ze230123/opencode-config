@@ -108,7 +108,7 @@ annotater / coder / reviewer 发现需求缺口或范围 / 验收待定 → 主 
 6. 执行第二节闭环；review 满 3 轮升级用户
 7. 状态只用第五节标准值；禁止伪状态
 8. 视觉需求处理：主 Agent 涉及图片默认委派 image-reader（先定位实际路径，再调子代理）；reviewer 按规则 11 以带视觉模型派发时（如 `tokenhub/glm-5.3-flash`）可直读截图，不重复中转。**子代理派生白名单**：子代理（planner / annotater / coder / reviewer）仅在视觉需求时可自行派 image-reader，禁止派生其他任何子代理（`subagent_depth: 2` 仅供此用途）；无视觉输入时禁止凭文字臆测画面
-9. 每个阶段只调用对应 subagent；启动前先发通知；派 coder / reviewer 前先跑 `Scripts/check_handoff.sh`（参数：plan 路径 + coder|reviewer；放行用 `<plan> release`，登记见 AGENTS.md）机械校验 plan 状态 / 目录内最高版本 / 角色门禁，非 0 退出禁止派发、先处置差异；仓库无该脚本时按原人工口径执行并在交付说明注明
+9. 每个阶段只调用对应 subagent；启动前先发通知；派 coder / reviewer 前先跑 `Scripts/check_handoff.sh`（参数：plan 路径 + coder|reviewer；放行用 `<plan> release`，用法见脚本头注释）机械校验 plan 状态 / 目录内最高版本 / 角色门禁，非 0 退出禁止派发、先处置差异；仓库无该脚本时按原人工口径执行并在交付说明注明
 10. P2 遗留写备注或 `MEMORY.md`，不写进状态
 11. 视觉验收清单必须从 research 规格表逐行摘录原文，并附设计意图上下文（悬浮 / 重叠 / 状态栏等设计内行为要注明）；禁止凭记忆或图层名转述。执行手段按可用性降级：① 派 reviewer 默认指定带视觉模型（用户已授权，直读截图目验）② image-reader 中转（返回三段式：确定所见 / 推断 / 不确定；「不确定」项直接降 ③，不文字追问）③ 双版本像素对拍（基线 ref + 截图 diff，一致率落盘，最终仲裁）——三种均视为合规，手段与结果写入 review 文档。像素对拍阈值优先取 plan 验收标准；plan 未定义时一致率 ≥99% 可通过，低于阈值须逐处定性差异（抗锯齿 / 亚像素 / 真实变更）并报主 Agent 确认
 12. reviewer 打回后、派 coder 修复前，必须通读 review 文档全文（遗留表逐项过）；子代理摘要只作导航不作依据；派活只传三要素——**review 路径 + 修复范围（问题编号）+ 用户裁决结论**，问题内容由 coder 自读文档，主 Agent 禁止复述转译

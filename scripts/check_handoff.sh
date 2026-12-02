@@ -1,5 +1,5 @@
 #!/bin/bash
-# check_handoff.sh — plan 交接机械校验（主 Agent 派 coder / reviewer 前必跑，登记见 AGENTS.md「流程门禁脚本」）
+# check_handoff.sh — plan 交接机械校验（主 Agent 派 coder / reviewer 前必跑；随 init.sh 安装至项目 Scripts/）
 #
 # 校验项：
 #   1. plan 头部「状态」为标准状态值（规划中/实施中/review 中/review 打回/已完成/已废弃）

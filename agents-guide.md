@@ -71,7 +71,7 @@
 
 完整规则见 `.opencode/workflow.md` 第七节。要点：plan 里的**数字用命令现查、脚本实跑、示例可验证、门禁能失败**；无法执行的标 `⚠️ 未执行`，不得作为验收门禁。纯注释 / 文档 / 格式化任务禁用自动 fix，删除行按「授权改动清单」白名单判定。
 
-**交接机械校验：** 主 Agent 派 coder / reviewer 前跑 `Scripts/check_handoff.sh`（plan 状态 / 目录内最高版本 / 角色门禁机器校验，登记见项目 `AGENTS.md`「流程门禁脚本」），非 0 退出禁止派发。
+**交接机械校验：** 主 Agent 派 coder / reviewer 前跑 `Scripts/check_handoff.sh`（plan 状态 / 目录内最高版本 / 角色门禁机器校验；脚本随 init.sh 安装至项目 `Scripts/`），非 0 退出禁止派发。
 
 ---
 
