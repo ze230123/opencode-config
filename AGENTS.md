@@ -44,6 +44,8 @@
 | `skills/` | Skill 定义，每目录一个 `SKILL.md`；大 skill 的细节在 `references/`，按需读取 | 是（`tests/` 除外） |
 | `work/template/` | 模板（Swift Feature / Swift Refactor 计划、Research 调研、功能收尾 Review、代码审查、测试报告） | 是 |
 | `work/README.md` | 工作目录、命名/版本、归档 + `tmp/` 约定说明（分发到目标项目 `work/README.md`） | 是 |
+| `scripts/check_handoff.sh` | 流程门禁脚本（plan 交接校验 + release 放行升版，分发到目标项目 `Scripts/`） | 是 |
+| `friction-log.md` | 规则摩擦日志模板（首装创建目标 `.opencode/friction-log.md`，更新不覆盖运行数据，不进 manifest） | 是（仅当不存在） |
 | `workflow.md` | 工作流约束，经 `opencode.json(c)` instructions 注入所有 agent | 是 |
 | `agents-guide.md` | Agent 使用说明 | 是 |
 | `dev-workflow.md` | 方法论文档（ASCII 流程图、方法论详解） | **否，仅本仓库参考** |
@@ -58,7 +60,7 @@
 - **skill frontmatter**：`name`、`description`（含 `USE FOR` / `DO NOT USE FOR`）、`license`、`metadata.author/version`、`metadata.scope`（`core` = 每个 plan 必须声明 / `domain` = 按需；缺省按 `domain`）。
 - **OpenCode 配置字段（V2）**：`providers`（不是 `provider`）、`mcp.servers`（不是顶层 `mcp.<name>`）、`capabilities.input`（不是 `modalities.input`）、`permissions`（不是 `permission`）。`init.sh` 对旧字段做兼容读取/迁移，但新代码只写 V2。
 - 内容与回复均用中文，专有名词保持英文——与现有文档一致。
-- 修改 agent / workflow 时，必须保持 **plan → annotate → code → review** 的阶段分离与 plan 状态机（主线 `规划中 → 实施中（annotater 放行成功）→ review 中 → 已完成`；`review 中` 经 `review 打回` 回退修复后重新 review；任一阶段可转 `已废弃`，全量归档）一致。**闭环交接必须保留**：annotater 升版返回最新 plan 路径；「执行」只用于 annotater 放行、不直接调 coder；coder 完成把状态改 `review 中` 并交主 Agent 立即调 reviewer；reviewer 打回后主 Agent 立即调 coder；修复后再 review；P1 转后续 plan 必须先创建并记录路径。详见 `workflow.md`、`dev-workflow.md`。
+- 修改 agent / workflow 时，必须保持 **plan → annotate → code → review** 的阶段分离与 plan 状态机（主线 `规划中 → 实施中（release 脚本放行成功）→ review 中 → 已完成`；`review 中` 经 `review 打回` 回退修复后重新 review；任一阶段可转 `已废弃`，全量归档）一致。**闭环交接必须保留**：release 放行（`check_handoff.sh` 校验 + 升版）产出最新 plan 路径；「执行」只用于脚本放行、不直接调 coder；coder 完成把状态改 `review 中` 并交主 Agent 立即调 reviewer；reviewer 打回后主 Agent 立即调 coder；修复后再 review；P1 转后续 plan 必须先创建并记录路径。详见 `workflow.md`、`dev-workflow.md`。
 - **测试责任不可倒挂**：planner 在 plan 定义测试环境与用例清单，coder 随实现写单测，reviewer 只执行测试与抽查覆盖、不代写测试代码；缺失/凑数用例记 P1。改动 agent / workflow 时同步维护 `workflow.md`、`work/template/` 与 `scripts/verify-structure.sh` 的对应检查。
 - **上下文预算**：`workflow.md` 常驻注入，目标 ≤3k tokens；阶段细节放 agent / 模板，长 API 手册放 skill 的 `references/`。新增规则先判断它属于「常驻 / 阶段 / 按需」哪一层，不要把阶段规则继续堆进 workflow。
 - 本仓库的 `AGENTS.md` 描述仓库自身；目标项目里的 `AGENTS.md` 由 `opencode /init` 生成、描述该项目，两者无关，不要在本仓库替目标项目写项目级上下文。
