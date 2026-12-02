@@ -47,7 +47,6 @@
 | `workflow.md` | 工作流约束，经 `opencode.json(c)` instructions 注入所有 agent | 是 |
 | `agents-guide.md` | Agent 使用说明 | 是 |
 | `dev-workflow.md` | 方法论文档（ASCII 流程图、方法论详解） | **否，仅本仓库参考** |
-| `proposal-evidence-rules.md` | 证据规则改造提案（已完成，历史记录；章节号以当时 workflow 为准） | **否，仅本仓库参考** |
 | `init.sh` | 安装脚本 | 自身 |
 | `MEMORY.example.md` | 团队经验库示例（首次安装生成项目根 `MEMORY.md`） | 是（仅当目标不存在） |
 | `PROFILE.example.md` | PROFILE 示例 | 否 |
