@@ -71,6 +71,8 @@
 
 完整规则见 `.opencode/workflow.md` 第七节。要点：plan 里的**数字用命令现查、脚本实跑、示例可验证、门禁能失败**；无法执行的标 `⚠️ 未执行`，不得作为验收门禁。纯注释 / 文档 / 格式化任务禁用自动 fix，删除行按「授权改动清单」白名单判定。
 
+**交接机械校验：** 主 Agent 派 coder / reviewer 前跑 `Scripts/check_handoff.sh`（plan 状态 / 目录内最高版本 / 角色门禁机器校验，登记见项目 `AGENTS.md`「流程门禁脚本」），非 0 退出禁止派发。
+
 ---
 
 ## 二、Agent 总览
@@ -232,7 +234,7 @@ P1 后续 plan：创建 work/active/{模块}/{功能}-followup/plan-v1.0.0.md
 
 ### 触发方式
 
-- 用户要求实施 plan、写代码、implement it all、mark completed 时触发（plan 状态须为 `实施中`；「执行」先走 annotater 放行）
+- 用户要求实施 plan、写代码、implement it all、mark completed 时触发（plan 状态须为 `实施中`；「执行」先走 release 放行）
 
 ### 不要触发
 
@@ -254,7 +256,7 @@ P1 后续 plan：创建 work/active/{模块}/{功能}-followup/plan-v1.0.0.md
 
 | 场景 | 提示词 |
 |------|--------|
-| 启动实施 | `实施 work/active/Search/search-history/plan-v1.0.0.md`（plan 状态须为实施中；「执行」会先走 annotater 放行校验） |
+| 启动实施 | `实施 work/active/Search/search-history/plan-v1.0.0.md`（plan 状态须为实施中；「执行」会先走 release 放行校验） |
 | 继续实施 | `implement it all, mark completed, don't stop` |
 | 从某步开始 | `从 Step 3 开始执行这个 plan` |
 | 修复打回 | `修复 work/active/Search/search-history/plan-v1.0.0.md 的 review 打回问题` |

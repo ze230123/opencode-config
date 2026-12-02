@@ -12,7 +12,7 @@
 需求 → 澄清（主 Agent）→ 通道判定
   ├─ 直通道：主 Agent 实施（含单测）→ 编译 + lint + 相关测试 → 交付说明
   └─ Plan 通道：
-       planner（规划中）→ annotater（规划中，放行后 → 实施中）→ coder（实施中 → review 中）
+       planner（规划中）→ annotater（批注，release 放行后 → 实施中）→ coder（实施中 → review 中）
        → reviewer（已完成 / review 打回）
 ```
 
@@ -25,7 +25,7 @@
 | reviewer 打回（`review 打回`） | 立即调 coder 修复 |
 | coder 修复完成（`review 中`） | 立即再调 reviewer |
 | reviewer 判定 P1 转后续 | 立即调 planner 建 followup，记录路径后才允许签收 |
-| annotater 升版 | 只用 annotater 返回的最新 plan 路径调 coder |
+| release 放行升版 | 只用脚本产出的最新 plan 路径调 coder |
 | 同一需求 review 满 3 轮仍未签收 | 停止自动往返，向用户说明分歧并请裁决 |
 
 > **review 轮次口径**：一次 reviewer 调用并产出一份 review 文档记 1 轮；打回修复后的复审继续累加，计数写入 review 头部「Review 轮次」。
@@ -64,10 +64,11 @@
 - 对话可能被裁剪，结论卡是唯一可靠交接依据
 - **禁写未验证数字**：缺口数 / 违规数 / 覆盖率必须先跑最小探针验证；审计类需求写「存在缺口、口径由门禁脚本定、验收只认脚本现跑归零」
 - **结论卡随任务下传**：调 planner 或直通道实施时传结论卡原文，禁止只给一句摘要
+- **可选项默认失败定性 P2**，用户显式指定才覆盖；批注 / 裁决不再为定性回问
 
 ### 需求缺口回流
 
-annotater / coder / reviewer 发现需求缺口或范围 / 验收待定 → 主 Agent 按本节集中追问，闭合后再继续。未闭合（含「先放着」）禁止调 coder；砍掉的项写入结论卡「边界」或 plan 风险节。`review 中` / `review 打回` 阶段发现的需求缺口，闭合后由 planner 升次版本更新 plan，不得让 coder 在 review 回环里就地扩范围。
+annotater / coder / reviewer 发现需求缺口或范围 / 验收待定 → 主 Agent 按本节集中追问，闭合后再继续。annotater 的**纯事实性修正**（附 `文件:行号` 证据的措辞 / 清单 / 事实错误）直接自采纳并在批注原位标注，不进裁决；仅方案级变更（增删 Step / 改测试策略 / 改验收口径）上报。未闭合（含「先放着」）禁止调 coder；砍掉的项写入结论卡「边界」或 plan 风险节。`review 中` / `review 打回` 阶段发现的需求缺口，闭合后由 planner 升次版本更新 plan，不得让 coder 在 review 回环里就地扩范围。
 
 ### 通道
 
@@ -100,17 +101,18 @@ annotater / coder / reviewer 发现需求缺口或范围 / 验收待定 → 主 
 **主 Agent 规则：**
 
 1. 先澄清后动手；结论卡随任务下传
-2. 收到「执行」→ 先调 annotater 做干净度校验；返回 `实施中` + 批注轮次 `已完成`（即「已就绪」）后才调 coder；「执行」只用于放行，不直接调 coder
+2. 收到「执行」→ 跑 `Scripts/check_handoff.sh <plan> release`（干净度校验 + 升版放行一体，产出新版 plan：状态 `实施中` + 批注轮次 `已完成`），非 0 禁止派 coder、差异交 annotater 处置；「执行」只用于放行，不直接调 coder
 3. **验收标尺冻结**：plan 含自建门禁时，主 Agent 亲自跑负向用例（错路径 / 空数据 / 注入缺口）确认能失败，日志落盘；门禁脚本同步登记到项目 `AGENTS.md`，否则视为未交付
 4. 验收口径变更过用户：涉及「什么算完成」的裁决，先回显、留确认窗口，再派 coder
-5. annotater 升版后只用最新路径；禁止把旧 plan 交给 coder
+5. release 升版后只用最新路径；禁止把旧 plan 交给 coder
 6. 执行第二节闭环；review 满 3 轮升级用户
 7. 状态只用第五节标准值；禁止伪状态
-8. 涉及图片必须委派 image-reader（先定位实际路径，再调子代理）
-9. 每个阶段只调用对应 subagent；启动前先发通知
+8. 视觉需求处理：主 Agent 涉及图片默认委派 image-reader（先定位实际路径，再调子代理）；reviewer 按规则 11 以带视觉模型派发时（如 `tokenhub/glm-5.3-flash`）可直读截图，不重复中转。**子代理派生白名单**：子代理（planner / annotater / coder / reviewer）仅在视觉需求时可自行派 image-reader，禁止派生其他任何子代理（`subagent_depth: 2` 仅供此用途）；无视觉输入时禁止凭文字臆测画面
+9. 每个阶段只调用对应 subagent；启动前先发通知；派 coder / reviewer 前先跑 `Scripts/check_handoff.sh`（参数：plan 路径 + coder|reviewer；放行用 `<plan> release`，登记见 AGENTS.md）机械校验 plan 状态 / 目录内最高版本 / 角色门禁，非 0 退出禁止派发、先处置差异；仓库无该脚本时按原人工口径执行并在交付说明注明
 10. P2 遗留写备注或 `MEMORY.md`，不写进状态
-11. 视觉验收清单（喂 image-reader）必须从 research 规格表逐行摘录原文，并附设计意图上下文（悬浮 / 重叠 / 状态栏等设计内行为要注明）；禁止凭记忆或图层名转述
+11. 视觉验收清单必须从 research 规格表逐行摘录原文，并附设计意图上下文（悬浮 / 重叠 / 状态栏等设计内行为要注明）；禁止凭记忆或图层名转述。执行手段按可用性降级：① 派 reviewer 默认指定带视觉模型（用户已授权，直读截图目验）② image-reader 中转（返回三段式：确定所见 / 推断 / 不确定；「不确定」项直接降 ③，不文字追问）③ 双版本像素对拍（基线 ref + 截图 diff，一致率落盘，最终仲裁）——三种均视为合规，手段与结果写入 review 文档。像素对拍阈值优先取 plan 验收标准；plan 未定义时一致率 ≥99% 可通过，低于阈值须逐处定性差异（抗锯齿 / 亚像素 / 真实变更）并报主 Agent 确认
 12. reviewer 打回后、派 coder 修复前，必须通读 review 文档全文（遗留表逐项过）；子代理摘要只作导航不作依据；派活只传三要素——**review 路径 + 修复范围（问题编号）+ 用户裁决结论**，问题内容由 coder 自读文档，主 Agent 禁止复述转译
+13. 子代理被取消：未产出文档 → 自动重派 1 次，二次取消才问用户；已产出部分文档 → 通读判完成度再定
 
 ## 五、状态机
 
@@ -124,7 +126,7 @@ annotater / coder / reviewer 发现需求缺口或范围 / 验收待定 → 主 
 | 状态 | 触发者 | 含义 |
 |------|-------|------|
 | 规划中 | planner | plan 未完成，未实施 |
-| 实施中 | annotater 放行成功（用户说「执行」且干净度校验通过） | 可以放手执行 |
+| 实施中 | release 放行成功（用户说「执行」且 `check_handoff.sh release` 通过） | 可以放手执行 |
 | review 中 | coder 实施 / 修复完成 | 已交回，主 Agent 必须立即调 reviewer |
 | review 打回 | reviewer 发现 P0/P1 | 需修复 |
 | 已完成 | reviewer 签收 | P0/P1 关闭；随后归档 |
@@ -139,7 +141,7 @@ annotater / coder / reviewer 发现需求缺口或范围 / 验收待定 → 主 
 - subagent 只返回摘要（结论 + 决策 + 文件路径），细节写文件
 - **三层上下文预算**：常驻（本文件，目标 ≤3k tokens）/ 阶段（agent + 模板）/ 按需（skill 主文件 + references）
 - 单次任务加载 skill 总量目标 ≤12k tokens（4 个 core 约 7.7k）；完整功能任务指令 token 目标 ≤40k
-- **成本复盘**：任务结束在交付说明记录「子代理调用次数 + 加载的 skill 清单 + 是否超预算」，不要求精确 token 数
+- **成本复盘 + 流程复盘**：任务结束在交付说明记录「子代理调用次数 + 加载的 skill 清单 + 程序性开销档位 + 是否超预算」（口径同下），并追加**流程三问**：① **走样了吗**——规则冲突点 / 闭环断点 / 门禁拦截次数（拦截即规则摩擦的证据；**闭环衔接与门禁数据 reviewer 无上下文，由主 Agent 记录**）② **往返值不值**——子代理调用数 vs 必要数，多余往返找原因 ③ **规则有锅吗**——错误根因是否在规则文本 / 模板缺陷。**摩擦记录两级制**：各子代理收尾自检上报规则摩擦（卡壳 / 猜测 / 冲突事实 + 定位，见各 agent 定义「收尾自检」节）→ 主 Agent **锚定复核**（按定位 grep 原文，核实不了即丢弃）→ 孤例记入 `.opencode/friction-log.md` **观察区**（只记不行动）；同一摩擦被多需求 / 多角色独立上报 → 升级**改进区**（改哪里 + 为什么）→ 改流程文件，并在 `MEMORY.md` 落改进记录（friction-log 管摩擦生命周期，MEMORY 只收已实施改进）。线索来源：主 Agent 三问 + reviewer 流程体检表（执行侧 5 项）+ 各子代理自检上报。明确改进项走直通道改流程文件（`workflow.md` / `agents/*.md` / 模板 / `Scripts/`），动流程结构性变更（状态机 / 新增角色 / 门禁语义）仍走 Plan 通道。程序性开销按档位粗估各 subagent 携带的规则文件量（agent 定义 + workflow / PROFILE 注入 + 按需读的模板 / work/README / MEMORY）：**轻**（仅 agent 定义与常驻注入）/ **中**（+ 模板或 work/README 单份）/ **重**（+ 多份规范文档），用于识别流程自身的 token 负担与瘦身机会
 - **经验走 MEMORY.md**：planner 调研前查顶部索引；reviewer 归档前、主 Agent 直通道排障后按 `MEMORY.example.md` 写入
 
 ## 七、证据规则

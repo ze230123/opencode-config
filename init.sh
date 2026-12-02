@@ -590,6 +590,24 @@ if [ -f "${SCRIPT_DIR}/work/README.md" ]; then
 fi
 
 # ------------------------------------------------------------
+# 5.5 流程门禁脚本（Scripts/check_handoff.sh）与摩擦日志模板
+# ------------------------------------------------------------
+if [ -f "${SCRIPT_DIR}/scripts/check_handoff.sh" ]; then
+  mkdir -p "${TARGET}/Scripts"
+  cp "${SCRIPT_DIR}/scripts/check_handoff.sh" "${TARGET}/Scripts/check_handoff.sh"
+  chmod +x "${TARGET}/Scripts/check_handoff.sh"
+  echo "  复制 Scripts/check_handoff.sh（plan 交接门禁：coder|reviewer|release）"
+fi
+
+# friction-log 是运行时数据（会持续追加）：仅首次创建，更新安装不覆盖
+if [ -f "${SCRIPT_DIR}/friction-log.md" ]; then
+  if [ ! -f "${OPENCODE_DIR}/friction-log.md" ]; then
+    cp "${SCRIPT_DIR}/friction-log.md" "${OPENCODE_DIR}/friction-log.md"
+    echo "  创建 .opencode/friction-log.md（规则摩擦日志，首次安装；后续更新不覆盖）"
+  fi
+fi
+
+# ------------------------------------------------------------
 # 6. .gitignore（tmp/ 与个人 PROFILE.md）
 # ------------------------------------------------------------
 GITIGNORE="${TARGET}/.gitignore"
@@ -718,6 +736,8 @@ for f in "${SCRIPT_DIR}/work/template/"*.md; do
   if [ -f "${TARGET}/${rel}" ]; then add_manifest "${rel}"; fi
 done
 if [ -f "${TARGET}/work/README.md" ]; then add_manifest "work/README.md"; fi
+if [ -f "${TARGET}/Scripts/check_handoff.sh" ]; then add_manifest "Scripts/check_handoff.sh"; fi
+# 注：.opencode/friction-log.md 是运行时摩擦数据，不进 manifest——安全清理不得删除
 
 sort -u "${MANIFEST_NEW}" -o "${MANIFEST_NEW}"
 mv "${MANIFEST_NEW}" "${MANIFEST}"
@@ -731,4 +751,5 @@ echo "==> 完成"
 echo ""
 echo "后续步骤:"
 echo "  1. 确保 .opencode/、AGENTS.md、MEMORY.md 已加入 git（PROFILE.md 已被 gitignore）"
-echo "  2. 运行 opencode 开始使用"
+echo "  2. 在项目 AGENTS.md 登记门禁脚本：Scripts/check_handoff.sh <plan.md> <coder|reviewer|release>（用法见脚本头注释）"
+echo "  3. 运行 opencode 开始使用"

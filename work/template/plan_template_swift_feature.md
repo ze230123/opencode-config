@@ -13,7 +13,7 @@
 
 ## 一、Skill 调用要求
 
-> Skill **只在计划实施阶段加载**，规划阶段不加载。annotater 放行（收到「执行」且干净度校验通过）后，coder 必须加载本章声明的 Skill。
+> Skill **只在计划实施阶段加载**，规划阶段不加载。release 放行（主 Agent 跑 `Scripts/check_handoff.sh <plan> release`）后，coder 必须加载本章声明的 Skill。
 >
 > **本章在写 plan 时按需求确定，不预设固定清单**：先枚举项目 `.opencode/skills/` 下实际存在的 skill（含项目自定义 skill），再判断本需求需要哪些——基础规范类默认「必须」，日志/路由/网络等按改动面「按需」。不存在的 skill 禁止写，不适用就不写。
 >

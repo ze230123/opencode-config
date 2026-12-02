@@ -37,6 +37,8 @@ git pull
 | `work/README.md` | 工作目录、命名/版本、归档与 `tmp/` 临时目录约定说明 |
 | `MEMORY.example.md` | 团队经验库示例（首次安装生成项目根 `MEMORY.md`） |
 | `agents-guide.md` | Agent 使用说明 |
+| `scripts/check_handoff.sh` | 流程门禁脚本（plan 交接校验 + release 放行升版，安装到目标项目 `Scripts/`） |
+| `friction-log.md` | 规则摩擦日志模板（首装创建 `.opencode/friction-log.md`，更新不覆盖运行数据） |
 
 ## 初始化自动配置
 
