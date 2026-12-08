@@ -562,7 +562,7 @@ echo "=== 10. 上下文预算与归档策略检查 ==="
 
 check_contains "workflow.md" "三层上下文预算" "workflow 定义三层上下文预算"
 check_contains "workflow.md" "review 满 3 轮" "workflow 定义 review 轮次上限"
-check_contains "work/README.md" "保留最终 plan + 最终 review + research" "work/README 归档保留审计证据"
+check_contains "work/README.md" "保留最终 plan + 最终 review + 最终 code-review（有则保留）+ research" "work/README 归档保留审计证据"
 check_contains "agents/reviewer.md" "归档后在输出摘要列出保留文件清单" "reviewer 归档结果写入摘要"
 check_contains "skills/network/SKILL.md" "references/" "network skill 使用渐进披露"
 check_contains "skills/os-logger/SKILL.md" "references/" "os-logger skill 使用渐进披露"

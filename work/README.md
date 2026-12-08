@@ -1,6 +1,8 @@
 # work/ — 工作目录说明
 
 > 面向人的完整规则。机器硬约束在 `.opencode/workflow.md` 第八节，本文档是它的展开；两者不一致时以 workflow 为准并修正本文档。
+>
+> **单一事实源（版本号 / 命名 / 归档）**：这三类细则的**正文只在本文件**；`workflow.md` 第八节与各 agent 定义只保留要点与指向本文件的指针。修改规则先改本文件，再同步各指针处要点，防止多处正文漂移。
 
 ## 目录结构
 
@@ -11,12 +13,13 @@ work/
 │       ├── research.md            # 调研（唯一，无版本号；想法/探索阶段只有它）
 │       ├── plan-v{主.次.修订}.md    # 计划（升版产生新文件）
 │       ├── review-v{主.次.修订}.md  # 功能收尾 review（必须）
-│       ├── code-review-v{主.次.修订}.md  # 代码审查（按需）
+│       ├── code-review-v{主.次.修订}.md  # 代码审查（触发条件见 reviewer.md）
 │       └── test-report-v{主.次.修订}.md  # 独立测试报告（按需）
 ├── archive/                       # 已归档
 │   └── {模块名}/{功能名}/
 │       ├── plan-v{主.次.修订}.md    # 签收归档：保留最终执行的 plan
 │       ├── review-v{主.次.修订}.md  # 签收归档：保留最终 review（审计证据）
+│       ├── code-review-v{主.次.修订}.md  # 签收归档：保留最终 code-review（有则保留）
 │       ├── research.md            # 签收归档：保留调研结论
 │       └── ...                    # 已废弃归档：全量原样移入
 └── template/                      # 模板（源模板覆盖更新；项目自定义模板保留）
@@ -78,9 +81,9 @@ reviewer 签收后执行：
 
 1. **先沉淀**：按 `MEMORY.example.md` 将有价值经验写入 `MEMORY.md`（P2 处置、P1 后续 plan 路径、research 的「结论与建议」含备选方案否决理由）
 2. **自包含检查**：plan 不得依赖 `research.md` / `review-*.md` 的章节跳转；被引小节与「验收实测表（命令 + 输出 + 通过 / 不通过）」内联进 plan 附录。`research.md` 与最终 `review` 仍作为独立审计证据保留
-3. **清理**：删除旧版 plan、`code-review-*.md`、`test-report-*.md` 及中间 review；**保留最终 plan + 最终 review + research**
-4. **移动**：文件夹整体移到 `work/archive/{模块名}/`；已废弃需求全量移入，不删文件
-5. **git 索引**：`work/` 进 git 时跑 `git add -A work/`，再 `git status --short -- work/` 确认无 `AD` 残留；只动索引、禁止提交。`work/` 不入库（`git check-ignore -q work/`）时跳过
+3. **清理**：删除旧版 plan、中间版本 `review` / `code-review` / `test-report`；**保留最终 plan + 最终 review + 最终 code-review（有则保留）+ research**
+4. **移动**：文件夹整体移到 `work/archive/{模块名}/`；已废弃需求全量移入，不删文件。删除 / 移动用 shell `rm` / `mv` 执行，操作前核对模块名与功能名，避免误动其他需求
+5. **git 索引**：`work/` 进 git 时跑 `git add -A work/`，再 `git status --short -- work/` 确认无 `AD` 残留；只动索引、禁止提交，不对归档文件用 `git rm --cached`。`work/` 不入库（`git check-ignore -q work/`）时跳过
 6. 归档结果写入 reviewer 输出摘要（保留文件清单）
 
 ## 核心规则速查

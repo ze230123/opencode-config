@@ -163,5 +163,5 @@ annotater / coder / reviewer 发现需求缺口或范围 / 验收待定 → 主 
 
 - 一个需求一个文件夹 `work/active/{模块名}/{功能名}/`；跨模块改动面 ≥2 模块才用 `Common`
 - 同一文件夹同时间只有一个当前版本 plan；升版产生新文件，旧文件只读
-- 归档时先沉淀 `MEMORY.md`，再移动文件夹；保留最终 plan + review + research，删除旧版 plan 与临时报告
+- 归档时先沉淀 `MEMORY.md`，再移动文件夹；保留最终 plan + review + code-review（有则保留）+ research，删除旧版 plan 与中间版本报告（细则见 `work/README.md`「归档」）
 - `work/` 进 git 时归档后跑 `git add -A work/` 并确认无 `AD` 残留（只动索引，禁止提交）；`work/` 不入库时跳过
