@@ -1,10 +1,10 @@
 ---
 name: ubase
-description: "UBase iOS UI 基础框架库使用规范（消费方视角）。包含 SPM 集成、UBase.initialize 初始化契约、UHUD 三视图类型配置、控制器基类选型（BaseTableViewController 等 11 个）、列表数据源（UTableDataSource/UCollectionDataSource）、下拉刷新（Refreshable/RefreshAction）、嵌套滚动（Nestedable/NestedView）、UI 组件（Segment/TagListView/Selecter/Banner 等）、公开扩展速查（UIColor(hex:)/UDate/Screen/scaleW）、资源与时区避坑。USE FOR: 集成 UBase、初始化配置、继承基类控制器、写列表页/分页刷新、嵌套滚动页、使用 UHUD、使用框架组件与公开扩展、排查空视图/刷新不生效问题。DO NOT USE FOR: 路由跳转（见 urouter）、网络层（见 network）、命名规范（见 naming-conventions）、日志规范（见 os-logger）、修改 UBase 框架本身的代码。"
+description: "UBase iOS UI 基础框架库使用规范（消费方视角）。包含 SPM 集成、UBase.initialize 初始化契约、UHUD 三视图类型配置、控制器基类选型（BaseTableViewController 等 11 个）、列表数据源（UTableDataSource/UCollectionDataSource）、下拉刷新（Refreshable/RefreshAction）、嵌套滚动（Nestedable/NestedView）、UI 组件（Segment/TagListView/Selecter/Banner/LinkTextView 等）、公开扩展速查（UIColor(hex:)/UDate/Screen/scaleW）、资源与时区避坑。USE FOR: 集成 UBase、初始化配置、继承基类控制器、写列表页/分页刷新、嵌套滚动页、使用 UHUD、写富文本多锚点链接/展开收起文本（LinkTextView）、使用框架组件与公开扩展、排查空视图/刷新不生效问题。DO NOT USE FOR: 路由跳转（见 urouter）、网络层（见 network）、命名规范（见 naming-conventions）、日志规范（见 os-logger）、修改 UBase 框架本身的代码。"
 license: MIT
 metadata:
   author: youzy
-  version: "1.0.0"
+  version: "1.2.1"
   scope: domain
 ---
 
@@ -15,8 +15,8 @@ UBase 是公司 iOS UI 基础框架库（SPM，iOS 13+），提供基类控制�
 ## 1. 集成与初始化（最小模板）
 
 ```swift
-// Package.swift（三位 semver 必填，"0.8" 会求值失败）
-.package(url: "http://gitlab.youzy.cn/ios-framework/UBase.git", from: "0.8.9")
+// Package.swift（三位 semver 必填，"0.9" 会求值失败）
+.package(url: "http://gitlab.youzy.cn/ios-framework/UBase.git", from: "0.9.0")
 
 // AppDelegate 启动阶段（早于任何列表控件创建！）
 import UBase
@@ -38,7 +38,7 @@ UBase.timeZone = TimeZone(identifier: "Asia/Shanghai") ?? .current   // 可选
 |---|------|------|
 | 1 | `initialize` 启动调一次，且早于任何列表控件创建 | `TableView` init 时取 `emptyAppearance` 快照，晚创建空视图不生效 |
 | 2 | `UHUD.loadViewType` / `errorViewType` / `emptyViewType` 必须赋值 | 不赋值展示即 assert 崩溃（源码三条「请对 UHUD.xxxViewType 赋值」） |
-| 3 | 集成版本写三位 semver（`from: "0.8.9"`） | `from: "0.8"` 清单求值失败 |
+| 3 | 集成版本写三位 semver（`from: "0.9.0"`） | `from: "0.9"` 清单求值失败 |
 | 4 | xib 列表控件 Custom Class 必须改框架子类（`TableView` / `CollectionView` / `ScrollView`） | 否则空视图与刷新不生效 |
 | 5 | 列表页实现 `request(action:)`，不实现 `request()` | `request()` 被 final + fatalError |
 | 6 | `UBase.timeZone` 修改后需重启进程 | `UDate.dateFormatter` 静态实例首次使用固化时区 |
@@ -109,6 +109,7 @@ final class NewsViewController: BaseTableViewController {
 | `UMenuView` | 顶部横向菜单条（`addButton(title:dataType:target:action:)`） |
 | `TagListView` | 流式标签（`showTags(_:)`、`didSelectTag` 闭包） |
 | `Selecter` 系 | 筛选选择器（`SelecterSingleSection` 单选 / `SelecterMultipleSection` 多选） |
+| `LinkTextView` | 只读富文本链接 label（TTTAttributedLabel 等价）：多锚点链接 + 截断「...全部」展开收起（行数/尾块/样式可配），详见 `references/advanced.md` |
 | `NestedView` + `Nestedable` | 垂直嵌套滚动容器（`addArrangedSubview` 组装） |
 | `BannerCycleView` | 轮播（downloader 构造后可赋值，xib 兼容是既定契约） |
 | `Transitioner` | present 转场（`.alert` / `.sheet` / `.push`） |
@@ -130,6 +131,9 @@ final class NewsViewController: BaseTableViewController {
 | xib 里控件没改 Custom Class | 空视图 / 刷新不生效 |
 | `TimerButton.startTiming(secounds:)` | 参数名拼写是 `secounds`（框架原样，照抄） |
 | `UCollectionDataSource.setItems` | 不存在，用 `set(contentsOf:)` |
+| `LinkTextView` 外部设 `delegate` | 组件接管 `UITextViewDelegate` 处理链接点按，外部设置会被覆盖 |
+| `LinkTextView.onEvent` 与 `eventDelegate` | 互斥：`onEvent` 设置时优先且独占，`eventDelegate` 不回调 |
+| 多锚点链接场景用 `ReadMoreTextView` | 它只支持整块展开/收起；富文本多锚点链接用 `LinkTextView` |
 
 ## 7. 深入阅读
 
@@ -138,9 +142,9 @@ final class NewsViewController: BaseTableViewController {
 | SPM 集成、初始化、UHUD 三类型、时区、屏幕适配、xib、资源避坑 | `references/setup.md` |
 | 控制器选型、列表页范式、Refreshable/RF、Cell 协议、数据源、高度缓存 | `references/controllers.md` |
 | HUD 全 API、Segment、导航/搜索、标签、按钮、布局、低频组件 | `references/components.md` |
-| 嵌套滚动、Selecter、分页容器、转场/弹层、Banner、UDate/UFormatter | `references/advanced.md` |
+| 嵌套滚动、Selecter、分页容器、转场/弹层、Banner、LinkTextView、UDate/UFormatter | `references/advanced.md` |
 | UIColor/UIViewController/Date/UIImage/String 等公开扩展速查 | `references/extensions.md` |
 
 ## 8. 验证于版本
 
-本 skill 全部签名与行为验证于 UBase 0.8.9（master 42b739c）。API 签名以源码为准；框架升级 tag 后需复核本 skill。
+本 skill 全部签名与行为验证于 UBase 0.9.0（816024c，LinkTextView 自 0.9.0 起可用）。API 签名以源码为准；框架升级 tag 后需复核本 skill。

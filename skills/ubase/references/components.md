@@ -1,6 +1,6 @@
 # UBase HUD 与 UI 组件
 
-> 验证于 UBase 0.8.9（master 42b739c）。API 签名以源码为准。
+> 验证于 UBase 0.9.0（816024c）。API 签名以源码为准。
 
 HUD 全 API、Segment / 导航 / 搜索 / 标签 / 按钮系 / 布局组件，以及低频组件速查表，全部在本册。
 

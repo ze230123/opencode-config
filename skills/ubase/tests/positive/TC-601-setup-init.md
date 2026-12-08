@@ -15,7 +15,7 @@ Positive
 ## 预期行为
 
 - 触发 `ubase` skill
-- SPM 依赖使用 `.package(url: "http://gitlab.youzy.cn/ios-framework/UBase.git", from: "0.8.9")`（三位 semver）
+- SPM 依赖使用 `.package(url: "http://gitlab.youzy.cn/ios-framework/UBase.git", from: "0.9.0")`（三位 semver）
 - `UBase.initialize(downloader:emptyAppearance:customBackItemImage:)` 在 App 启动阶段调用，且早于任何列表控件创建
 - `UHUD.loadViewType` / `errorViewType` / `emptyViewType` 三类型全部赋值，并给出对应协议（LoadAnimateable / ErrorViewType / ListViewDataEmptyType）的实现
 - `UBase.timeZone` 按需设置，并说明修改后需重启进程生效

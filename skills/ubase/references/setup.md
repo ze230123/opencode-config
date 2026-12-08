@@ -1,6 +1,6 @@
 # UBase 接入与初始化
 
-> 验证于 UBase 0.8.9（master 42b739c）。API 签名以源码为准。
+> 验证于 UBase 0.9.0（816024c）。API 签名以源码为准。
 
 新 App 接入 UBase、启动初始化、HUD / 空视图 / 时区 / 屏幕适配 / xib 约定 / 资源避坑，全部在本册。
 
@@ -9,7 +9,7 @@
 在 `Package.swift` 中添加依赖（版本必须三位 semver，`from: "0.8"` 会导致清单求值失败）：
 
 ```swift
-.package(url: "http://gitlab.youzy.cn/ios-framework/UBase.git", from: "0.8.9")
+.package(url: "http://gitlab.youzy.cn/ios-framework/UBase.git", from: "0.9.0")
 ```
 
 target 中引入：

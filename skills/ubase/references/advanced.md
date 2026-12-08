@@ -1,8 +1,8 @@
 # UBase 嵌套滚动与复合控件
 
-> 验证于 UBase 0.8.9（master 42b739c）。API 签名以源码为准。
+> 验证于 UBase 0.9.0（816024c）。API 签名以源码为准。
 
-嵌套滚动、选择器、分页容器、弹层转场、轮播、文本展开、日期与格式化工具、Web 控制器，全部在本册。
+嵌套滚动、选择器、分页容器、弹层转场、轮播、文本展开、链接文本、日期与格式化工具、Web 控制器，全部在本册。
 
 ## 1. 嵌套滚动（Nestedable / NestedView / NestedScrollManager）
 
@@ -199,7 +199,104 @@ delegate 回调（`didScrollTo` 有默认空实现，可不实现）：`bannerVi
 
 `UITextView` 子类：`maximumNumberOfLines: Int`（0 不限）、`shouldTrim: Bool`、`readMoreText` / `readLessText`（及 attributed 版本）、`readMoreTextPadding` / `readLessTextPadding`、`onSizeChange: (ReadMoreTextView) -> Void`、`setNeedsUpdateTrim()`。
 
-## 7. 日期工具（UDate）
+**选型**：单链接整块折叠场景用它；富文本多锚点链接（网址 / 电话 / 页面跳转 / 页内动作混排）用下节 `LinkTextView`。
+
+## 7. 链接文本（LinkTextView）
+
+`UITextView` label 化只读子类，等价 TTTAttributedLabel 的展示形态：可点链接、高度自适应、禁长按选择与链接预览、VoiceOver/UITest 按 `.link` range 生成可点按子元素。引擎按系统版本分层（iOS 16 出生锁 TextKit 1、iOS 17+ 保持 TextKit 2 不降级），消费者无需关心。
+
+### 7.1 链接场景（多锚点）
+
+<!-- snippet: skip （示例：消费方接入范式） -->
+```swift
+let linkTV = LinkTextView()
+linkTV.linkScheme = "ubase"          // 默认值；自定义须在 apply 前改（构建与分流共用）
+linkTV.onEvent = { event in           // 与 eventDelegate 互斥，onEvent 优先且独占
+    switch event {
+    case .url(let url): openURL(url)
+    case .phone(let number): call(number)
+    case .transit(let payload): router.push(payload)      // [String: String]
+    case .action(let name): handleAction(name)            // expand / collapse / show-fulltext
+    case .unknown(let url): break
+    }
+}
+linkTV.apply(
+    text: "阅读《用户协议》或联系客服电话",
+    links: [
+        TextLinkDefinition(anchor: "用户协议", target: .transit(["page": "agreement"])),
+        TextLinkDefinition(anchor: "客服电话", target: .phone("400-000-0000"))
+    ],
+    style: .default       // TextLinkStyle；正文 regular-14 灰、链接 medium-14 红下划线
+)
+// 按站点口径自建样式（字体为绝对 point size，框架不做 scaleW 缩放）：
+let style = TextLinkStyle(
+    bodyFont: .systemFont(ofSize: 15), bodyColor: UIColor(hex: 0x333333),
+    linkFont: .mediumSystemFont(ofSize: 15), linkColor: UIColor(hex: 0xE9302D),
+    linkUnderlineStyle: .single          // 默认 [] 无下划线
+)
+```
+
+`LinkTarget` 三类：`.url(String)` / `.phone(String)` / `.transit([String: String])`；锚文本须存在于正文，未命中跳过该链接。
+
+**混合样式正文**（HTML 解析、部分变色等）：先赋 `linkTV.attributedText`，再调 `linkTV.addLinks([TextLinkDefinition(...)], style:)` 追加锚链接——正文既有属性不动，只改写锚 range。
+
+### 7.2 截断场景（默认 3 行「...全部」展开收起）
+
+<!-- snippet: skip （示例：消费方接入范式） -->
+```swift
+// String 路径（width 传可用文本宽度 pt，组件 lineFragmentPadding = 0）
+linkTV.applyCollapsed(
+    text: fullText,
+    mode: .expandInPlace,
+    width: contentView.width - 32,
+    maxLines: 3,                    // 默认 3，可配
+    style: .default,               // 默认框架样式
+    token: nil                      // 默认「...全部」；自定义见下
+)
+
+linkTV.onEvent = { event in
+    guard case .action(let name) = event else { return }
+    switch name {
+    case "expand": break                 // 内建：组件自动 applyExpanded()，无需手动调
+    case "collapse": break               // 内建：组件自动 applyCollapsed() 重建
+    default: break                       // show-fulltext：自行 push 全文页
+    }
+}
+// mode: .pushFullText 时「...全部」动作名是 show-fulltext
+// currentTruncation 取 TruncationInfo(text:mode:maxLines:style:token:) 快照供全文页取文本
+```
+
+**自定义截断尾块 token**：传 `NSAttributedString`（如灰「...」+ 红「全部」双色），框架在其整体 range 附加 `.link` 动作链接。
+
+**富文本一次性路径**（HTML / lineSpacing / 混合样式正文，不经框架重建）：
+
+```swift
+linkTV.applyCollapsed(attributed: source, mode: .pushFullText, width: w)
+// 一次性应用：不写截断状态——currentTruncation 恒 nil，
+// 无参 applyExpanded() / applyCollapsed() 对本路径不生效（自行管理展开/收起态）
+```
+
+常量：`TextTruncationBuilder.maxLines = 3`、`collapsedSuffix = "...全部"`、`expandedSuffix = "收起"`；截断行数计算基于 TextKit 真实排版度量（lineSpacing 场景行数准确）。
+
+### 7.3 事件出线（二选一）
+
+- `onEvent: ((LinkEvent) -> Void)?`——闭包一行接入，设置后 `eventDelegate` 不回调；
+- `eventDelegate: LinkTextViewDelegate`——五方法协议（`didTapLink` / `didTapPhone` / `didTapTransit` / `didRequestAction` / `didTapUnknownLink`），全部有默认空实现，按需实现单方法。
+
+### 7.4 陷阱
+
+| 陷阱 | 说明 |
+|------|------|
+| 外部设置 `delegate` | 组件接管 `UITextViewDelegate` 处理链接点按，外部设置被覆盖 |
+| `onEvent` 与 `eventDelegate` 混用 | 互斥；`onEvent` 优先且独占 |
+| `linkScheme` 在 `apply` 之后改 | 无效——构建与分流共用 scheme，须先改后 apply |
+| `applyCollapsed` 漏传 `width` 语义 | width 是可用文本宽度（pt），不是控件宽度；组件 `lineFragmentPadding = 0` |
+| 内建 expand/collapse 不响应 | 两者是内建动作始终执行；`onEvent` 里收到的是通知，无需（也无法）拦截 |
+| UITest 找不到链接元素 | 设 `accessibilityIdentifierPrefix`，链接生成 `<前缀>.<锚文本>`、截断生成 `<前缀>.expand` / `.collapse` |
+| 富文本截断路径用无参 `applyExpanded()` | 无效——`applyCollapsed(attributed:)` 是一次性应用不写状态，展开/收起态自行管理 |
+| `TextLinkStyle` 字体当缩放字体传 | 字体是绝对 point size，框架不做 `scaleW` 缩放，按站点现网口径构造 |
+
+## 8. 日期工具（UDate）
 
 `public struct UDate`，全部静态方法；**时区取 `UBase.timeZone`（`dateFormatter` 静态共享实例，修改时区需重启进程）**：
 
@@ -225,7 +322,7 @@ public static func diffMinutes(from start: String, to end: String) -> Int
 
 `UFormatter`（数字格式化，全静态）：`distance(_ value: Double) -> String`（m/km）、`percentage(_ value: Double) -> String`、`unitFormat(_ value: Double, suffix: String)`、`separatorFormat(_ value: NSNumber) -> String`（千分位）、`price(_ value: Double) -> String?`、`countFormat(_ value: Int) -> String`。
 
-## 8. Web 控制器（BaseWebViewController）
+## 9. Web 控制器（BaseWebViewController）
 
 <!-- snippet: skip （片段：API 签名速查，位于类型内部） -->
 ```swift
