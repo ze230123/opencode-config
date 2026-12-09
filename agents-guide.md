@@ -79,15 +79,14 @@
 
 | Agent | 类型 | 模型 | 权限 | 核心职责 |
 |-------|------|------|------|---------|
-| **planner** | subagent | 继承 primary | 读写+执行 | 调研代码库，输出开发计划 |
-| **annotater** | subagent | 继承 primary | 编辑+禁止 bash | 批注审查计划，推动完善 |
-| **coder** | subagent | 继承 primary | 读写+执行 | 按 plan 逐项实施代码与单元测试 |
-| **reviewer** | subagent | 继承 primary | 读写+执行 | 逐项验收（含执行测试、抽查用例），创建 review 文档 |
-| **image-reader** | subagent | 需用户配置视觉模型 | 只读+禁止 bash | 读取分析图片，UI 截图分析、OCR、差异比对 |
+| **planner** | subagent | 固定 `tokenhub/glm-5.4#high` | 读写+执行 | 调研代码库，输出开发计划 |
+| **annotater** | subagent | 固定 `tokenhub/deepseek/deepseek-flash#high` | 编辑+禁止 bash | 批注审查计划，推动完善 |
+| **coder** | subagent | 固定 `tokenhub/deepseek/deepseek-flash#high` | 读写+执行 | 按 plan 逐项实施代码与单元测试 |
+| **reviewer** | subagent | 固定 `tokenhub/glm-5.4#high` | 读写+执行 | 逐项验收（含执行测试、抽查用例），创建 review 文档 |
 | **explore** | 内置 | 继承 primary | 只读 | 快速搜索代码库 |
 | **general** | 内置 | 继承 primary | 读写+执行 | 通用多步骤任务 |
 
-> 子代理默认在 frontmatter 不指定 `model`，继承调用它的 primary agent 模型。唯一例外是 **image-reader**：`init.sh` 会按需注入视觉模型；非交互下发时已有 `model` 保持不动，未注入则继承 primary（primary 必须支持视觉）。若需固定其他 agent 的模型，在 agent 文件加 `model: <provider/model-id>`。
+> 本仓库 planner / reviewer 固定 `tokenhub/glm-5.4#high`，annotater / coder 固定 `tokenhub/deepseek/deepseek-flash#high`（写在各自 frontmatter 的 `model` 字段，团队统一供应商）；explore / general 继承 primary。`init.sh` 安装时提示这些模型依赖，并校验全局配置 `providers.tokenhub.models`，缺失只告警——补齐后对应子代理才能启动。读图能力由模型的 `capabilities.input` 是否包含 `image` 决定，图片分析不再需要独立子代理。
 
 ### 配置层级
 
@@ -361,53 +360,7 @@ P1 后续 plan：创建 work/active/{模块}/{功能}-followup/plan-v1.0.0.md
 
 ---
 
-## 九、Image Reader Agent — 图片读取分析
-### 触发方式
-
-- 用户要求读取图片、分析截图、提取图片文字、比对 UI 前后差异时触发
-- 用户消息带图片附件或图片文件名时触发（主 agent 模型不支持视觉，附件会变成 `does not support image input` 报错占位符——此时主 agent 必须委派本 agent，不得只回复「不支持」）
-
-### 不要触发
-
-- 代码实施、plan 编写、批注审查、review 收尾、视频处理
-
-### 模型配置
-
-> **必须配置支持视觉的模型才能正常工作。** 子代理默认继承调用它的 primary agent 模型，若该模型不支持视觉则本 agent 无法工作，需在项目或全局配置中显式指定 `model`：
-
-```yaml
-# .opencode/agents/image-reader.md 或 ~/.config/opencode/agents/image-reader.md
-model: <provider/model-id>
-```
-
-> OpenCode V2 从全局配置 `providers.*.models` 读取模型，按 `capabilities.input` 是否包含 `image` 判断视觉能力。`init.sh` 安装时会交互注入并标注 `[视觉]`；`--all-skills` 或无 tty 时跳过，继承 primary。
->
-> 选择建议：优先带 `[视觉]` 标注的模型；只有文本输入的模型（如 `glm-5.3`）不能用于读图。
-
-### 工作逻辑
-
-```
-定位图片（路径/目录/批量）→ Read 工具读取（失败按分支处理，不臆测内容）
-→ 按意图选分析维度（内容描述 / UI 分析 / OCR / 差异比对）
-→ 结构化 markdown 返回主 agent（不写文件）
-```
-
-> 支持格式、失败处理分支、约束详见 `.opencode/agents/image-reader.md`。
-> 精确取色与配色分析请用专业设计工具，本 agent 不做颜色维度分析（LLM 看图估色不准）。
-
-### 提示词示例
-
-| 场景 | 提示词 |
-|------|--------|
-| 图片描述 | `分析这张图片 Screenshots/settings.png` |
-| UI 分析 | `分析这张 UI 截图的设计布局和组件` |
-| 文字提取 | `提取这张截图里的所有文字` |
-| 差异比对 | `对比 before.png 和 after.png 的差异` |
-| 批量分析 | `分析 Screenshots/ 目录下所有截图` |
-
----
-
-## 十、端到端流程提示词示例
+## 九、端到端流程提示词示例
 
 以「搜索历史」功能为例，展示从调研到签收的完整提示词：
 
@@ -459,7 +412,7 @@ model: <provider/model-id>
 
 ---
 
-## 十一、高频失效模式
+## 十、高频失效模式
 
 | 模式 | 典型症状 | 拦截点 |
 |------|---------|--------|

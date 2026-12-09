@@ -30,21 +30,22 @@
 
 - **Skill 分发除 `tests/` 外的整个目录**——`SKILL.md` 是入口，`references/*.md` 按需读取；`tests/` 仅仓库内使用，不分发。新增 skill 文件无需改白名单。
 - **改 skill/agent 名 = 删旧建新（按 manifest）**：`init.sh` 依据 `.opencode/.opencode-config-manifest` 清理源中已不存在的旧文件；不在 manifest 里的项目自定义文件保留。首次用新版 `init.sh` 覆盖旧安装时没有历史 manifest，旧文件可能残留，需手动确认一次。
-- **`work/` 只分发 `template/` 和 `README.md`**：目标项目运行时的 `work/active/{模块名}/{功能名}/`（进行中）与 `work/archive/`（已归档）由 agent 按需创建，`init.sh` 不创建也不清理这两个状态目录。归档规则：签收归档保留最终 plan + 最终 review + research；已废弃归档全量保留。`tmp/`（临时文件目录）由 agent/用户按需创建，`init.sh` 只负责在目标 `.gitignore` 写入忽略规则，不创建目录。
+- **`work/` 只分发 `template/`、`README.md` 和 `metrics.tsv`（台账种子，仅首次创建、永不覆盖）**：目标项目运行时的 `work/active/{模块名}/{功能名}/`（进行中）与 `work/archive/`（已归档）由 agent 按需创建，`init.sh` 不创建也不清理这两个状态目录。归档规则：签收归档保留最终 plan + 最终 review + 最终 code-review（有则保留）+ research；已废弃归档全量保留。`tmp/`（临时文件目录）由 agent/用户按需创建，`init.sh` 只负责在目标 `.gitignore` 写入忽略规则，不创建目录。
 - 远程安装（curl）也走同一个 `init.sh`（临时克隆后执行），逻辑一致。
-- **`--all-skills` / 无 tty 是非交互模式**：安装全部 skill，跳过 image-reader 模型提问（目标已有 `model` 则保留），生成“开发者”占位 `PROFILE.md`；不会因 `/dev/tty` 不存在而中断，也不会留下半安装。
-- **image-reader.md 的 `model` 字段由 `init.sh` 交互注入**：`agents/*.md` 复制后，`init.sh` 从全局配置 `~/.config/opencode/opencode.json(c)` 读取模型列表（V2 `providers.*.models` + `capabilities.input`，兼容 V1 `provider.*.models` + `modalities.input`），交互让用户选择并标注 `[视觉]`，把 `model:` 注入目标项目 `image-reader.md` frontmatter（幂等，已有则替换）。非交互模式不询问：目标原有 `model` 会保留（避免整文件覆盖丢失视觉模型），没有则跳过、继承 primary。源仓库 `agents/image-reader.md` 不含 `model` 字段。
+- **`--all-skills` / 无 tty 是非交互模式**：安装全部 skill，生成“开发者”占位 `PROFILE.md`；不会因 `/dev/tty` 不存在而中断，也不会留下半安装。
 - **PROFILE.md 是个人文件**：`init.sh` 会生成并加入目标 `.gitignore`，不随团队共享；`MEMORY.md` 相反，是团队经验库，首次从 `MEMORY.example.md` 生成，建议进 git。
 
 ## 目录职责
 
 | 路径 | 角色 | 是否分发 |
 |------|------|---------|
-| `agents/` | 子代理定义（planner / annotater / coder / reviewer / image-reader） | 是 |
+| `agents/` | 子代理定义（planner / annotater / coder / reviewer） | 是 |
 | `skills/` | Skill 定义，每目录一个 `SKILL.md`；大 skill 的细节在 `references/`，按需读取 | 是（`tests/` 除外） |
 | `work/template/` | 模板（Swift Feature / Swift Refactor 计划、Research 调研、功能收尾 Review、代码审查、测试报告） | 是 |
 | `work/README.md` | 工作目录、命名/版本、归档 + `tmp/` 约定说明（分发到目标项目 `work/README.md`） | 是 |
+| `work/metrics.tsv` | 需求质量台账种子（归档时追加行，运行数据；仅当目标不存在时创建，永不覆盖，不进 manifest） | 是（仅当不存在） |
 | `scripts/check_handoff.sh` | 流程门禁脚本（plan 交接校验 + release 放行升版，分发到目标项目 `Scripts/`） | 是 |
+| `scripts/stats_sessions.py` | 会话数据统计（按任务聚合子代理调用数 / tokens / 耗时，只读元数据，分发到目标项目 `Scripts/`） | 是 |
 | `friction-log.md` | 规则摩擦日志模板（首装创建目标 `.opencode/friction-log.md`，更新不覆盖运行数据，不进 manifest） | 是（仅当不存在） |
 | `workflow.md` | 工作流约束，经 `opencode.json(c)` instructions 注入所有 agent | 是 |
 | `agents-guide.md` | Agent 使用说明 | 是 |
@@ -56,7 +57,7 @@
 ## 修改约定
 
 - **不要“纠正” `annotater` 拼写**——这是刻意命名（见 git log 的 rename 记录），agent 文件、触发规则、文档全部引用此名。改了会全链路断裂。
-- **agent frontmatter（V2）**：`description`（含 `USE FOR` / `DO NOT USE FOR`）、`mode: subagent`、可选 `permissions` 列表（如 annotater / image-reader `{ action: shell, resource: "*", effect: deny }`）。不要用 V1 的 `permission` / `bash: deny` 写法。
+- **agent frontmatter（V2）**：`description`（含 `USE FOR` / `DO NOT USE FOR`）、`mode: subagent`、可选 `permissions` 列表（如 annotater `{ action: shell, resource: "*", effect: deny }`）、可选 `model`。本仓库 planner / reviewer 固定 `tokenhub/glm-5.4#high`，annotater / coder 固定 `tokenhub/deepseek/deepseek-flash#high`（团队统一供应商，`init.sh` 安装时提示依赖）；explore / general 继承 primary。不要用 V1 的 `permission` / `bash: deny` 写法。
 - **skill frontmatter**：`name`、`description`（含 `USE FOR` / `DO NOT USE FOR`）、`license`、`metadata.author/version`、`metadata.scope`（`core` = 每个 plan 必须声明 / `domain` = 按需；缺省按 `domain`）。
 - **OpenCode 配置字段（V2）**：`providers`（不是 `provider`）、`mcp.servers`（不是顶层 `mcp.<name>`）、`capabilities.input`（不是 `modalities.input`）、`permissions`（不是 `permission`）。`init.sh` 对旧字段做兼容读取/迁移，但新代码只写 V2。
 - 内容与回复均用中文，专有名词保持英文——与现有文档一致。

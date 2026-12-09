@@ -22,6 +22,7 @@ work/
 │       ├── code-review-v{主.次.修订}.md  # 签收归档：保留最终 code-review（有则保留）
 │       ├── research.md            # 签收归档：保留调研结论
 │       └── ...                    # 已废弃归档：全量原样移入
+├── metrics.tsv                    # 需求质量台账（归档时追加一行）
 └── template/                      # 模板（源模板覆盖更新；项目自定义模板保留）
 ```
 
@@ -85,6 +86,34 @@ reviewer 签收后执行：
 4. **移动**：文件夹整体移到 `work/archive/{模块名}/`；已废弃需求全量移入，不删文件。删除 / 移动用 shell `rm` / `mv` 执行，操作前核对模块名与功能名，避免误动其他需求
 5. **git 索引**：`work/` 进 git 时跑 `git add -A work/`，再 `git status --short -- work/` 确认无 `AD` 残留；只动索引、禁止提交，不对归档文件用 `git rm --cached`。`work/` 不入库（`git check-ignore -q work/`）时跳过
 6. 归档结果写入 reviewer 输出摘要（保留文件清单）
+7. **台账**：向 `work/metrics.tsv` 追加一行（一个需求一行，不覆盖）；`ann_miss`（漏报回灌）用主 Agent 归档前提供的下游缺口数，其余从 plan「附：批注台账」与 review 读取
+
+## 数据统计（迭代用）
+
+### metrics.tsv — 需求质量台账
+
+归档第 7 步由 reviewer 追加一行（一个需求一行，不覆盖）。只填脚本取不到的质量数据：
+
+| 列 | 含义 |
+|---|---|
+| `date` | 归档日期 YYYY-MM-DD |
+| `req` | `{模块名}/{功能名}` |
+| `type` | `feature` / `refactor` / `bug` / `ui` / `chore` |
+| `channel` | `direct` / `plan` |
+| `ann_self` / `ann_report` / `ann_adopt` / `ann_miss` | annotater 台账：自采纳 / 上报裁决 / 采纳 / 漏报回灌（否决 + 跳过 = 上报 - 采纳） |
+| `review` | `轮次/打回主因`（主因：`plan` / `coder` / `criteria` / `-`） |
+| `quality` | `P0/P1/P2` |
+| `plan_gap` | 下游发现的 plan 级缺口数 |
+| `rework` | coder 返工 Step 数 |
+| `notes` | 一句备注（异常 / 特例） |
+
+- 子代理调用数 / tokens / 耗时用 `Scripts/stats_sessions.py` 取；门禁拦截看 `.opencode/gate.log`；**不重复手记**。
+- 列固定，新增列须先删一列（目标 ≤13 列），否则无法跨需求聚合。
+
+### 自动数据源
+
+- `./Scripts/stats_sessions.py [--since YYYY-MM-DD] [--dir .] [--json]`：按任务聚合子代理调用数 / tokens / 耗时（墙钟跨度）/ 模型分布，只读会话元数据。
+- `.opencode/gate.log`：`check_handoff.sh` 每次调用的 TSV 记录（时间 / plan / 角色 / 结果 / 状态 / 轮次 / 版本 / 原因），用于统计门禁拦截分布。
 
 ## 核心规则速查
 

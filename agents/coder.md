@@ -1,6 +1,7 @@
 ---
 description: "Plan 实施。按 plan 逐项执行代码实现与单元测试，加载 Skill 后一口气写完，完成一项标记一项，每步跑编译 + 测试 + SwiftLint，完成后把 plan 状态改为 review 中交主 Agent 调 reviewer。USE FOR: 代码实施、implement it all、按计划写代码、实施 plan（plan 状态须为 实施中）、补单元测试、写单测、review 打回修复。DO NOT USE FOR: 制定计划、批注审查、review 收尾、调研、接收「执行」放行口令（该口令归 annotater）。"
 mode: subagent
+model: tokenhub/deepseek/deepseek-flash#high
 ---
 
 # Coder Agent — 计划实施
@@ -58,7 +59,7 @@ mode: subagent
 | mark completed | 每完成一项就标记为已完成 |
 | don't stop | 中间不要停，一口气做完 |
 | 每步编译 | 完成 Step 后必须编译验证，不过则修复再继续 |
-| 自验断言严格 | 像素 / 渲染自验除存在性（有渐变色、有图）外，必须验形状与边界：圆角是否生效、有无方形硬直角、有无溢出 / 越界渲染——防「验色不验形」漏检；自身无视觉输入时派 image-reader 看截图代验（唯一可派生子代理），不得降级为存在性断言 |
+| 自验断言严格 | 像素 / 渲染自验除存在性（有渐变色、有图）外，必须验形状与边界：圆角是否生效、有无方形硬直角、有无溢出 / 越界渲染——防「验色不验形」漏检；截图用 Read 直接载入目验（模型支持图片输入），不得降级为存在性断言 |
 | 测试随实现 | 每个 Step 的业务逻辑同步补/更新单测，跑测试通过再标记完成，不留到 review 阶段补 |
 | 用例有效 | 每个用例至少一个断言，覆盖正常/边界/错误分支；禁止无断言、只测 getter、只验证 mock 调用等凑数用例 |
 | 先读后写 | 修改文件前必须先读取原内容 |

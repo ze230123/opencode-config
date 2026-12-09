@@ -299,6 +299,12 @@ if [ -f "${MANIFEST}" ]; then
           echo "  清理 ${rel}（源中已不存在）"
         fi
         ;;
+      Scripts/*)
+        if [ ! -f "${SCRIPT_DIR}/scripts/$(basename "${rel}")" ]; then
+          rm -f "${TARGET}/${rel}"
+          echo "  清理 ${rel}（源中已不存在）"
+        fi
+        ;;
     esac
   done < "${MANIFEST}"
 fi
@@ -312,64 +318,33 @@ if [ -f "${SCRIPT_DIR}/workflow.md" ]; then
 fi
 
 mkdir -p "${OPENCODE_DIR}/agents"
-IMAGE_READER_MD="${OPENCODE_DIR}/agents/image-reader.md"
-
-# 写入/替换 image-reader frontmatter 的 model 字段
-write_image_reader_model() {
-  python3 - "$1" "$2" << 'PYEOF' 2>/dev/null || true
-import re, sys
-
-p, mid = sys.argv[1], sys.argv[2]
-s = open(p).read()
-fm = re.compile(r'(\A---\n)(.*?)(\n---)', re.S)
-
-def repl(m):
-    head, body, tail = m.group(1), m.group(2), m.group(3)
-    if re.search(r'^model:', body, re.M):
-        body = re.sub(r'^model:.*$', 'model: ' + mid, body, flags=re.M)
-    elif re.search(r'^mode: subagent$', body, re.M):
-        body = re.sub(r'(^mode: subagent$)', r'\1\nmodel: ' + mid, body, count=1, flags=re.M)
-    else:
-        body = body + '\nmodel: ' + mid
-    return head + body + tail
-
-s = fm.sub(repl, s, count=1)
-open(p, 'w').write(s)
-PYEOF
-}
-
-# 目标项目已有 model：非交互覆盖时保留，避免丢失视觉模型配置
-EXISTING_IMAGE_READER_MODEL=""
-if [ -f "${IMAGE_READER_MD}" ]; then
-  EXISTING_IMAGE_READER_MODEL="$(awk -F': *' '/^model:/{print $2; exit}' "${IMAGE_READER_MD}" | tr -d '\r')"
-fi
-
 for f in "${SCRIPT_DIR}/agents/"*.md; do
   [ -f "$f" ] || continue
   cp "$f" "${OPENCODE_DIR}/agents/"
   echo "  复制 agents/$(basename "$f")"
 done
 
-# image-reader 视觉模型配置（交互式；从全局配置读取 V2 providers / V1 provider）
-if [ "${INTERACTIVE}" != "1" ]; then
-  if [ -n "${EXISTING_IMAGE_READER_MODEL}" ]; then
-    write_image_reader_model "${IMAGE_READER_MD}" "${EXISTING_IMAGE_READER_MODEL}"
-    echo "  image-reader 保留已有模型配置（${EXISTING_IMAGE_READER_MODEL}）"
-  else
-    echo "  image-reader 模型配置跳过（非交互模式，继承 primary 模型）"
-  fi
-else
-  GLOBAL_CFG=""
-  for cfg in ~/.config/opencode/opencode.json ~/.config/opencode/opencode.jsonc; do
-    if [ -f "$cfg" ]; then
-      GLOBAL_CFG="$cfg"
-      break
-    fi
-  done
+if [ -f "${SCRIPT_DIR}/agents-guide.md" ]; then
+  cp "${SCRIPT_DIR}/agents-guide.md" "${OPENCODE_DIR}/"
+  echo "  复制 agents-guide.md"
+fi
 
-  MODELS=""
-  if [ -n "${GLOBAL_CFG}" ]; then
-    MODELS=$(python3 - "${GLOBAL_CFG}" << 'PYEOF' 2>/dev/null || true
+# 子代理固定模型提示（团队统一供应商；缺失会导致对应子代理无法派生）
+echo ""
+echo "==> 子代理模型依赖"
+echo "  planner / reviewer → tokenhub/glm-5.4#high"
+echo "  annotater / coder  → tokenhub/deepseek/deepseek-flash#high"
+GLOBAL_CFG=""
+for cfg in ~/.config/opencode/opencode.json ~/.config/opencode/opencode.jsonc; do
+  if [ -f "$cfg" ]; then
+    GLOBAL_CFG="$cfg"
+    break
+  fi
+done
+if [ ! -f "${GLOBAL_CFG}" ]; then
+  echo "  ⚠️  未找到全局配置（~/.config/opencode/opencode.json(c)），请确认 providers.tokenhub.models 含上述模型"
+elif command -v python3 >/dev/null 2>&1; then
+  MISSING_MODELS=$(python3 - "${GLOBAL_CFG}" << 'PYEOF' 2>/dev/null || true
 import json, sys
 
 raw = open(sys.argv[1]).read()
@@ -416,76 +391,20 @@ try:
 except json.JSONDecodeError:
     cfg = json.loads(strip_jsonc(raw))
 
-out = []
-for k in ('model', 'small_model'):
-    v = cfg.get(k)
-    if isinstance(v, str) and v:
-        out.append((v, v, 0))
-
-# V2 用 providers，V1 用 provider；两者都读，兼容过渡期配置
-for key in ('providers', 'provider'):
-    for pid, pcfg in (cfg.get(key) or {}).items():
-        for mid, m in ((pcfg or {}).get('models') or {}).items():
-            m = m or {}
-            name = m.get('name') or mid
-            caps = (m.get('capabilities') or {})
-            mods = (m.get('modalities') or {})
-            inputs = caps.get('input') or mods.get('input') or []
-            out.append((f'{pid}/{mid}', name, 1 if 'image' in inputs else 0))
-
-seen = set()
-for i, n, v in out:
-    if i in seen:
-        continue
-    seen.add(i)
-    print(f'{i}\t{n}\t{v}')
+models = ((cfg.get('providers') or {}).get('tokenhub') or {}).get('models') or {}
+for mid in ('glm-5.4', 'deepseek/deepseek-flash'):
+    if mid not in models:
+        print(mid)
 PYEOF
 )
-  fi
-
-  echo ""
-  echo "==> image-reader 视觉模型配置"
-  if [ -n "${MODELS}" ]; then
-    MODEL_IDS=()
-    i=0
-    while IFS=$'\t' read -r id name vis; do
-      if [ -z "$id" ]; then continue; fi
-      MODEL_IDS+=("$id")
-      i=$((i+1))
-      if [ "$vis" = "1" ]; then
-        tag="  [视觉]"
-      else
-        tag=""
-      fi
-      printf "  [%d] %-42s %s%s\n" "$i" "$id" "$name" "$tag"
-    done <<< "${MODELS}"
-    echo "  （输入序号选择，建议选 [视觉] 标注的；留空=跳过，继承 primary 模型）"
-    read -p "  选择: " sel </dev/tty || true
-    if [ -n "$sel" ]; then
-      case "$sel" in
-        *[!0-9]*) echo "  忽略无效输入: $sel" ;;
-        *)
-          if [ "$sel" -ge 1 ] 2>/dev/null && [ "$sel" -le "${#MODEL_IDS[@]}" ] 2>/dev/null; then
-            CHOSEN_MODEL="${MODEL_IDS[$((sel-1))]}"
-            write_image_reader_model "${IMAGE_READER_MD}" "${CHOSEN_MODEL}"
-            echo "  image-reader model: ${CHOSEN_MODEL}"
-          else
-            echo "  序号超出范围，跳过"
-          fi
-          ;;
-      esac
-    else
-      echo "  image-reader 未配置 model（继承 primary）"
-    fi
+  if [ -n "${MISSING_MODELS}" ]; then
+    echo "  ⚠️  全局配置 providers.tokenhub.models 缺少：$(echo "${MISSING_MODELS}" | tr '\n' ' ')"
+    echo "      补齐后对应子代理才能启动（本提示不阻断安装）"
   else
-    echo "  未读取到全局配置中的模型（~/.config/opencode/opencode.json(c)）"
-    echo "  跳过——image-reader 将继承 primary 模型（需该模型支持视觉，否则手动配置 model）"
+    echo "  ✓ 全局配置已包含上述模型"
   fi
-fi
-
-if [ -f "${SCRIPT_DIR}/agents-guide.md" ]; then
-  cp "${SCRIPT_DIR}/agents-guide.md" "${OPENCODE_DIR}/"
-  echo "  复制 agents-guide.md"
+else
+  echo "  提示：未检测到 python3，跳过模型校验，请自行确认上述模型已配置"
 fi
 
 # ------------------------------------------------------------
@@ -589,6 +508,12 @@ if [ -f "${SCRIPT_DIR}/work/README.md" ]; then
   echo "  复制 work/README.md（工作目录说明）"
 fi
 
+# metrics.tsv 是运行台账（会持续追加）：仅首次创建，更新安装不覆盖
+if [ -f "${SCRIPT_DIR}/work/metrics.tsv" ] && [ ! -f "${TARGET}/work/metrics.tsv" ]; then
+  cp "${SCRIPT_DIR}/work/metrics.tsv" "${TARGET}/work/metrics.tsv"
+  echo "  创建 work/metrics.tsv（需求质量台账）"
+fi
+
 # ------------------------------------------------------------
 # 5.5 流程门禁脚本（Scripts/check_handoff.sh）与摩擦日志模板
 # ------------------------------------------------------------
@@ -597,6 +522,13 @@ if [ -f "${SCRIPT_DIR}/scripts/check_handoff.sh" ]; then
   cp "${SCRIPT_DIR}/scripts/check_handoff.sh" "${TARGET}/Scripts/check_handoff.sh"
   chmod +x "${TARGET}/Scripts/check_handoff.sh"
   echo "  复制 Scripts/check_handoff.sh（plan 交接门禁：coder|reviewer|release）"
+fi
+
+if [ -f "${SCRIPT_DIR}/scripts/stats_sessions.py" ]; then
+  mkdir -p "${TARGET}/Scripts"
+  cp "${SCRIPT_DIR}/scripts/stats_sessions.py" "${TARGET}/Scripts/stats_sessions.py"
+  chmod +x "${TARGET}/Scripts/stats_sessions.py"
+  echo "  复制 Scripts/stats_sessions.py（会话数据统计）"
 fi
 
 # friction-log 是运行时数据（会持续追加）：仅首次创建，更新安装不覆盖
@@ -628,6 +560,7 @@ ensure_ignore() {
 ensure_ignore "tmp/" "opencode 临时文件目录（截图/素材等，与 work/ 结构化文档无关）"
 ensure_ignore "PROFILE.md" "个人配置（init.sh 生成，不随团队共享）"
 ensure_ignore "opencode.json*.bak" "init.sh 改写配置前的备份"
+ensure_ignore ".opencode/gate.log" "check_handoff.sh 门禁调用日志（运行时数据，不进 git）"
 
 # ------------------------------------------------------------
 # 7. 清理旧版分散模板目录（plans/template、reviews/template）
@@ -737,6 +670,7 @@ for f in "${SCRIPT_DIR}/work/template/"*.md; do
 done
 if [ -f "${TARGET}/work/README.md" ]; then add_manifest "work/README.md"; fi
 if [ -f "${TARGET}/Scripts/check_handoff.sh" ]; then add_manifest "Scripts/check_handoff.sh"; fi
+if [ -f "${TARGET}/Scripts/stats_sessions.py" ]; then add_manifest "Scripts/stats_sessions.py"; fi
 # 注：.opencode/friction-log.md 是运行时摩擦数据，不进 manifest——安全清理不得删除
 
 sort -u "${MANIFEST_NEW}" -o "${MANIFEST_NEW}"

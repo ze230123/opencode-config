@@ -23,16 +23,44 @@
 
 set -u
 
+SCRIPT_DIR=$(cd "$(dirname "$0")" && pwd)
+REPO_ROOT=$(dirname "$SCRIPT_DIR")
+GATE_LOG="${GATE_LOG:-${REPO_ROOT}/.opencode/gate.log}"
+
+# 门禁调用记录（TSV：时间 / plan 相对路径 / 角色 / 结果 / 状态 / 批注轮次 / 版本 / 原因）
+# 供迭代时统计门禁拦截分布；写入失败不阻断校验。
+log_gate() {
+  local result="$1" reason="${2:-}" rel="" plan_abs=""
+  if [ -n "${PLAN:-}" ] && [ -e "${PLAN}" ]; then
+    plan_abs="$(cd "$(dirname "${PLAN}")" 2>/dev/null && pwd)/$(basename "${PLAN}")"
+  else
+    plan_abs="${PLAN:-}"
+  fi
+  case "${plan_abs}" in
+    "${REPO_ROOT}"/*) rel="${plan_abs#"${REPO_ROOT}"/}" ;;
+    *) rel="${plan_abs}" ;;
+  esac
+  mkdir -p "$(dirname "${GATE_LOG}")" 2>/dev/null || true
+  printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' \
+    "$(date '+%Y-%m-%dT%H:%M:%S%z')" "${rel}" "${ROLE:-}" "${result}" \
+    "${STATUS:-}" "${ROUND:-}" "${FILE_VER:-}" "${reason}" >> "${GATE_LOG}" 2>/dev/null || true
+}
+
 PLAN="${1:-}"
 ROLE="${2:-}"
 
 if [ -z "$PLAN" ] || { [ "$ROLE" != "coder" ] && [ "$ROLE" != "reviewer" ] && [ "$ROLE" != "release" ]; }; then
+  log_gate ERROR "用法错误"
   echo "用法: $0 <plan.md 路径> <coder|reviewer|release>"
   exit 2
 fi
-[ -f "$PLAN" ] || { echo "❌ plan 文件不存在: ${PLAN}"; exit 1; }
+if [ ! -f "$PLAN" ]; then
+  log_gate FAIL "plan 文件不存在"
+  echo "❌ plan 文件不存在: ${PLAN}"
+  exit 1
+fi
 
-fail() { echo "❌ $1"; exit 1; }
+fail() { log_gate FAIL "$1"; echo "❌ $1"; exit 1; }
 
 # ── 1. 头部字段（前 30 行 blockquote 头区）─────────────────────────
 HEADER=$(head -30 "$PLAN")
@@ -70,6 +98,7 @@ if [ "$ROLE" = "release" ]; then
   esac
   MARKERS=$(grep -nE -e '^> ?(🔴|🟡|🔵)' -e '^>.*don.t implement yet' "$PLAN")
   if [ -n "$MARKERS" ]; then
+    log_gate FAIL "残留批注标记"
     echo "❌ release 门禁：残留未清理批注标记（annotater 修正后应全部清理）："
     echo "$MARKERS" | head -20
     exit 1
@@ -88,6 +117,7 @@ if [ "$ROLE" = "release" ]; then
   fi
   echo "✅ 放行成功：${BASE} → ${NEW_VER}（状态：实施中，批注轮次：${ROUND}）"
   echo "新 plan 路径：${NEW_PLAN}（主 Agent 用此路径派 coder）"
+  log_gate PASS ""
   exit 0
 fi
 
@@ -103,6 +133,7 @@ else
       esac
       MARKERS=$(grep -nE -e '^> ?(🔴|🟡|🔵)' -e '^>.*don.t implement yet' "$PLAN")
       if [ -n "$MARKERS" ]; then
+        log_gate FAIL "残留批注标记"
         echo "❌ coder 门禁：实施中 plan 残留批注标记（annotater 修正后应全部清理）："
         echo "$MARKERS" | head -20
         exit 1
@@ -114,3 +145,4 @@ else
 fi
 
 echo "✅ 交接校验通过：${BASE} → ${ROLE}（状态：${STATUS}，目录内最高版本 ${HEADER_VER}）"
+log_gate PASS ""

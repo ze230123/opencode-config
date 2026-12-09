@@ -428,8 +428,8 @@ else
   pass "README 覆盖策略与 init.sh 一致"
 fi
 
-# 4.4 init.sh 必须使用 V2 字段
-for kw in "providers" "capabilities" "servers"; do
+# 4.4 init.sh 必须使用 V2 字段（模型列表解析已随 image-reader 下线移除，只校验 mcp.servers）
+for kw in "servers"; do
   if grep -q "$kw" "${REPO_DIR}/init.sh"; then
     pass "init.sh 含 V2 关键字: ${kw}"
   else
@@ -546,13 +546,12 @@ echo ""
 echo "=== 9. 批次 2 规则检查 ==="
 
 check_contains "workflow.md" "git add -A work/" "workflow 归档后同步 git 索引"
-check_contains "agents/reviewer.md" "「归档」六步顺序执行" "reviewer 归档细则收敛到 work/README"
+check_contains "agents/reviewer.md" "「归档」七步顺序执行" "reviewer 归档细则收敛到 work/README"
 check_contains "agents/reviewer.md" "纯改动任务" "reviewer 纯改动任务白名单判定"
 check_contains "agents/planner.md" "体量预算" "planner 约束 plan 体量"
 check_contains "agents/coder.md" "首步复测基线" "coder 首步复测基线"
 check_contains "agents/annotater.md" "断言附证据" "annotater 断言附证据"
 check_contains "agents-guide.md" "高频失效模式" "agents-guide 高频失效模式"
-check_contains "init.sh" "保留已有模型配置" "init 保留 image-reader 已有模型"
 
 # ============================================================
 # 10. 上下文预算与归档策略检查
@@ -595,6 +594,22 @@ else
   fail "init.sh 仍只复制 SKILL.md（references 不会分发）"
 fi
 
+# 会话统计脚本：语法可解析 + init 分发 + 文档登记
+if python3 -c 'import ast,sys; ast.parse(open(sys.argv[1], encoding="utf-8").read())' "${REPO_DIR}/scripts/stats_sessions.py"; then
+  pass "stats_sessions.py 语法检查通过"
+else
+  fail "stats_sessions.py 语法检查失败"
+fi
+check_contains "init.sh" "stats_sessions.py" "init 分发会话统计脚本"
+check_contains "work/README.md" "metrics.tsv" "work/README 定义需求质量台账"
+check_contains "workflow.md" "metrics.tsv" "workflow 指明 metrics 台账"
+check_contains "init.sh" "子代理模型依赖" "init 提示子代理固定模型依赖"
+check_contains "init.sh" "tokenhub/glm-5.4#high" "init 提示 planner/reviewer 模型"
+check_contains "init.sh" "tokenhub/deepseek/deepseek-flash#high" "init 提示 annotater/coder 模型"
+check_contains "work/metrics.tsv" "ann_adopt" "metrics 台账含采纳列"
+check_contains "work/README.md" "ann_adopt" "work/README 与台账列一致"
+check_contains "agents/reviewer.md" "metrics.tsv" "reviewer 归档写台账"
+
 # ============================================================
 # 11. Skill 代码块可编译性检查
 # ============================================================
@@ -617,7 +632,11 @@ echo ""
 echo "=== 12. 触发规则一致性检查 ==="
 
 check_contains "workflow.md" "不直接调 coder" "workflow 禁止「执行」直接调 coder"
-check_contains "workflow.md" "image-reader" "workflow 职责表含 image-reader"
+if grep -q "image-reader" "${REPO_DIR}/workflow.md"; then
+  fail "workflow 仍引用已下线的 image-reader"
+else
+  pass "workflow 已移除 image-reader"
+fi
 check_contains "agents/annotater.md" "版本号最高" "annotater 校验最新版本"
 check_contains "agents/annotater.md" "本 agent 不做放行动作" "annotater 放行脚本化（release 归脚本）"
 check_contains "agents/annotater.md" "check_handoff.sh" "annotater 引用 release 门禁脚本"
