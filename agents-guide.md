@@ -22,7 +22,8 @@
 | `.opencode/workflow.md` | 流程法规——活儿怎么流转（通道 / 状态 / 命名） | 同上强制注入 | 流程变化 |
 | `.opencode/agents/*.md` | 岗位说明书——subagent 职责边界 | 各 agent 启动时加载自身定义 | 职责调整 |
 | `.opencode/skills/*/SKILL.md` | 技术规范手册——代码怎么写才对 | `skill` 工具显式按需加载 | 规范变化 |
-| `MEMORY.md` | 战例档案——踩过什么坑 | **不注入**，顶部索引 → grep 按需读 | 踩坑实时记录（格式见 `MEMORY.example.md`） |
+| `MEMORY.md` | 战例档案——踩过什么坑 | **不注入**，顶部索引 → grep 按需读 | 踩坑实时记录（顶部索引 + 条目） |
+| `.opencode/changelog/` | 规则体系迭代记录（每次审查迭代：发现 / 改动 / 成果） | **不注入**，需要时读 | 规则文件改动并验证后 |
 | `.opencode/agents-guide.md`（本章） | 新人教材——团队怎么用这套体系 | **不注入**，纯人读 | 体系变化时同步 |
 
 分层逻辑：**注入层**（AGENTS + PROFILE + workflow，低频变化、每会话固定约 200 行）→ **按需层**（skills + MEMORY，用了才花 token）→ **文档层**（agents-guide / docs / README，agent 不读）。
@@ -60,7 +61,7 @@
 
 ### 需求澄清与通道判定（主 Agent 职责）
 
-完整规则见 `.opencode/workflow.md` 第三节。要点：**先澄清**（目标/边界/验收三点判定，须可观察可复测；不清则集中追问 ≤5 问 × ≤2 轮；2 轮后改走「假设 + 风险 + 建议」；澄清结论卡回显确认，作为 plan「需求背景」输入）→ **再判通道**（轻量改动走直通道，功能/重构走 Plan 通道）；用户明确指令优先（「直接改」/「出 plan」）。
+完整规则见 `.opencode/workflow.md` 第三节。要点：**先澄清**（目标/边界/验收三点判定，须可观察可复测；不清则集中追问 ≤5 问 × ≤2 轮；2 轮后改走「假设 + 风险 + 建议」；澄清结论卡回显确认，作为 plan「需求背景」输入）→ **再判通道**（轻量改动走直通道，L1 文本 / 规则类由主 Agent 直改并写 `work/changelog`，L2 代码类由 QuickCoder 实施并回传证据三行；功能/重构走 Plan 通道）；用户明确指令优先（「直接改」/「出 plan」）。
 
 | 示例场景 | 提示词 |
 |------|------|
@@ -71,7 +72,7 @@
 
 完整规则见 `.opencode/workflow.md` 第七节。要点：plan 里的**数字用命令现查、脚本实跑、示例可验证、门禁能失败**；无法执行的标 `⚠️ 未执行`，不得作为验收门禁。纯注释 / 文档 / 格式化任务禁用自动 fix，删除行按「授权改动清单」白名单判定。
 
-**交接机械校验：** 主 Agent 派 coder / reviewer 前跑 `Scripts/check_handoff.sh`（plan 状态 / 目录内最高版本 / 角色门禁机器校验；脚本随 init.sh 安装至项目 `Scripts/`），非 0 退出禁止派发。
+**交接机械校验：** 主 Agent 派 coder / reviewer 前跑 `Scripts/check_handoff.sh`（快审除外，无 plan 不跑）（plan 状态 / 目录内最高版本 / 角色门禁机器校验；脚本随 init.sh 安装至项目 `Scripts/`），非 0 退出禁止派发。
 
 ---
 
@@ -82,11 +83,12 @@
 | **planner** | subagent | 固定 `tokenhub/glm-5.4#high` | 读写+执行 | 调研代码库，输出开发计划 |
 | **annotater** | subagent | 固定 `tokenhub/deepseek/deepseek-flash#high` | 编辑+禁止 bash | 批注审查计划，推动完善 |
 | **coder** | subagent | 固定 `tokenhub/deepseek/deepseek-flash#high` | 读写+执行 | 按 plan 逐项实施代码与单元测试 |
+| **QuickCoder** | subagent | 固定 `tokenhub/deepseek/deepseek-flash#high` | 读写+执行 | 直通道 L2 代码类实施，真机编译 + lint + 相关测试自证，越界上报 |
 | **reviewer** | subagent | 固定 `tokenhub/glm-5.4#high` | 读写+执行 | 逐项验收（含执行测试、抽查用例），创建 review 文档 |
 | **explore** | 内置 | 继承 primary | 只读 | 快速搜索代码库 |
 | **general** | 内置 | 继承 primary | 读写+执行 | 通用多步骤任务 |
 
-> 本仓库 planner / reviewer 固定 `tokenhub/glm-5.4#high`，annotater / coder 固定 `tokenhub/deepseek/deepseek-flash#high`（写在各自 frontmatter 的 `model` 字段，团队统一供应商）；explore / general 继承 primary。`init.sh` 安装时提示这些模型依赖，并校验全局配置 `providers.tokenhub.models`，缺失只告警——补齐后对应子代理才能启动。读图能力由模型的 `capabilities.input` 是否包含 `image` 决定，图片分析不再需要独立子代理。
+> 本仓库 planner / reviewer 固定 `tokenhub/glm-5.4#high`，annotater / coder / QuickCoder 固定 `tokenhub/deepseek/deepseek-flash#high`（写在各自 frontmatter 的 `model` 字段，团队统一供应商）；explore / general 继承 primary。`init.sh` 安装时提示这些模型依赖，并校验全局配置 `providers.tokenhub.models`，缺失只告警——补齐后对应子代理才能启动。读图能力由模型的 `capabilities.input` 是否包含 `image` 决定，图片分析不再需要独立子代理。
 
 ### 配置层级
 
@@ -263,7 +265,43 @@ P1 后续 plan：创建 work/active/{模块}/{功能}-followup/plan-v1.0.0.md
 
 ---
 
-## 六、Review Agent — 审核与 Review 收尾
+## 六、QuickCoder Agent — 直通道实施
+
+### 触发方式
+
+- 主 Agent 判定为直通道 **L2（代码类）**（单点 bug、Code 层微调、UI 微调；常规 ≤3 文件、纯机械改动 ≤10 文件；不碰数据模型与公开接口）后派出
+- 派活必须一次给全三件套：**目标 / 验收 / 改动白名单**，缺项拒收
+- **L1（文案 / 注释 / 纯文档 / 配置 / 规则文件）不派它**——主 Agent 直接改并写 `work/changelog`
+
+### 不要触发
+
+- Plan 通道实施（归 coder）、写 plan、批注、review 签收、需求澄清、根因不明的复杂 bug、跨模块重构、任何流程规范文件改动
+
+### 工作逻辑
+
+```
+读 AGENTS.md + 相关 skill
+→ 降落伞预检（超文件上限 / 碰数据模型或公开接口 / 碰规则文件 / 白名单外文件 / 验收不可观察 → 停手上报）
+→ 实施（可测逻辑同步补单测）
+→ 真机编译 → SwiftLint → 相关单测
+→ 跑过单测则按项目纪律复原 native_assets 并校验架构
+→ 回传「白名单核对 + 证据三行 + diff 摘要 + 未能自证清单」
+```
+
+> 为什么要有它：直通道以前是主 Agent 自写自证，证据留不下来（2026-12-09 体检：8 天内 25 个提交 100% 直通道、0 单测、`check_handoff.sh` 从未被调用）。QuickCoder 把「实施 + 自证」拆成独立工序，越界自动刹车，主 Agent 只审证据并写 `work/changelog` 留痕。
+> 输入契约、降落伞表、证据格式、模拟器污染纪律详见 `.opencode/agents/quick-coder.md`；审查强度与快审阈值见 `.opencode/agents/reviewer.md`「快审模式」。
+
+### 提示词示例
+
+| 场景 | 提示词 |
+|------|--------|
+| 直通道代码修复 | `这个崩溃修一下，验收是真机不再复现`（主 Agent 补白名单后派 quick-coder） |
+| 显式要证据 | `派 quick-coder，改完给我白名单核对 + 编译 / lint / 测试证据` |
+| 追加快审 | `这次别出问题，quick-coder 改完再让 reviewer 快审一遍` |
+
+---
+
+## 七、Review Agent — 审核与 Review 收尾
 
 ### 触发方式
 
@@ -281,7 +319,7 @@ P1 后续 plan：创建 work/active/{模块}/{功能}-followup/plan-v1.0.0.md
 → 创建 review 文档 → P0/P1/P2 分级 + 双向同步
 → 签收判定（P0/P1 未关闭打回；关闭则签收）
 → P1 需后续处理：退回主 Agent 调 planner 建 follow-up plan，路径记录后才签收
-→ 归档（保留最终 plan + review + research，文件夹移入 work/archive/）+ 按 MEMORY.example.md 沉淀
+→ 归档（保留最终 plan + review + code-review（有则保留）+ research，文件夹移入 work/archive/）+ 按 MEMORY.md 顶部索引格式沉淀
 ```
 
 > 打回后 coder 会升 plan 修订号；新 review 必须与新版 plan 同版本，并继承上一版未关闭问题。
@@ -305,7 +343,7 @@ P1 后续 plan：创建 work/active/{模块}/{功能}-followup/plan-v1.0.0.md
 
 ---
 
-## 七、Explore Agent — 代码库探索
+## 八、Explore Agent — 代码库探索
 
 ### 触发方式
 
@@ -337,7 +375,7 @@ P1 后续 plan：创建 work/active/{模块}/{功能}-followup/plan-v1.0.0.md
 
 ---
 
-## 八、General Agent — 通用任务
+## 九、General Agent — 通用任务
 
 ### 触发方式
 
@@ -360,7 +398,7 @@ P1 后续 plan：创建 work/active/{模块}/{功能}-followup/plan-v1.0.0.md
 
 ---
 
-## 九、端到端流程提示词示例
+## 十、端到端流程提示词示例
 
 以「搜索历史」功能为例，展示从调研到签收的完整提示词：
 
@@ -412,10 +450,47 @@ P1 后续 plan：创建 work/active/{模块}/{功能}-followup/plan-v1.0.0.md
 
 ---
 
-## 十、高频失效模式
+## 十一、高频失效模式
 
 | 模式 | 典型症状 | 拦截点 |
 |------|---------|--------|
 | 写死可现算事实 | 计划 / 文档里的版本、行数、清单过期 | 证据规则·规则 2 |
 | 未执行的脚本当门禁 | 门禁跑出「通过」但事实错误 | 证据规则·规则 1 / 4 + reviewer 负向测试 |
 | 机械判定破坏纯改动 | 「删除行必须为 0」导致假失败 | 授权改动清单 + reviewer 白名单判定 |
+| 直通道无证据交付 | 只回「改完了」，没有编译 / lint / 测试输出，窗口一关无从追溯 | QuickCoder 证据三行 + workflow 规则 14，且必须写 `work/changelog` |
+| 直通道无从追溯 | 改动只在对话里说过，团队看不到记录 | `work/changelog/YYYY-MM.md` 硬约束（workflow 规则 15） |
+
+---
+
+## 十二、记忆机制（主 Agent 专属，2026-12-10 从 AGENTS.md 移出）
+
+> 移出原因：这 30 余行是主 Agent 的工作习惯，不是所有子代理都需要的信息；留在注入层会挤占每会话预算。要点保留在 `AGENTS.md`「记忆」节。
+
+每次会话都是全新的，工作目录下的文件是记忆延续：
+
+- **长期记忆**：`MEMORY.md` — 精心整理的记忆，是提炼的精华，不是原始日志
+- **用户画像与通用红线**：`PROFILE.md` — 随所有 Agent 上下文注入，放跨项目原则/偏好/红线
+- **每日笔记**：`tmp/log/yyyy_MM/DD.md` — 工作现场的短期缓冲区，接住「还没到该去的地方」的信息
+- **重要：避免信息覆盖** — 先读取原内容，再更新文件
+
+### 每日笔记（工作现场的短期缓冲区）
+
+| 职能 | 写触发 | 消费方式 |
+|------|--------|----------|
+| **中断现场**（核心价值） | 任务被打断（会话结束 / 等裁决 / 等编译）时记「做到哪 / 下一步 / 卡点」 | 下次会话接手同任务**先读它恢复现场**——plan 是计划不记进度，这是它独有职责 |
+| **沉淀暂存** | 当场结论 / 调查线索来不及提炼的先记 | 事后提炼进 `MEMORY.md` 或任务文档，提走即完成使命 |
+| **事件流水**（可选，最低优先级） | 顺手记，不硬凑 | 仅供回溯，不承诺完整 |
+
+- **读规则**：跨天 / 中断后继续工作 → 先读近期笔记恢复现场；沉淀 `MEMORY.md` 前 → 扫当日未沉淀项
+- **生命周期**：内容被消费即失效；任务收尾清理 `tmp/` 时，**已沉淀的删、未完成任务的现场保留**；不设「永久保留」特权
+
+### 主动记录
+
+对话中发现有价值的信息时，**先记下来，再回答问题**：
+
+- 用户提到的个人信息（名字、偏好、习惯、工作方式）→ 更新 `PROFILE.md`
+- 对话中做出的重要决策或结论 → 来不及沉淀时先记每日笔记（暂存），随后提炼进任务文档或 `MEMORY.md`
+- 发现的项目上下文、技术细节 → 写入 `MEMORY.md`
+- 任何你觉得未来会话可能用到的信息 → 立刻记下来
+
+**关键原则：** 不要等用户说「记住这个」，如果信息对未来有价值，主动记录。先记录，再回答。

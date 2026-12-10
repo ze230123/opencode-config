@@ -275,6 +275,13 @@ if [ -f "${MANIFEST}" ]; then
           echo "  清理 ${rel}（源中已不存在）"
         fi
         ;;
+      .opencode/commands/*.md)
+        if [ ! -f "${SCRIPT_DIR}/commands/$(basename "${rel}")" ]; then
+          rm -f "${TARGET}/${rel}"
+          rmdir "${TARGET}/.opencode/commands" 2>/dev/null || true
+          echo "  清理 ${rel}（源中已不存在）"
+        fi
+        ;;
       .opencode/workflow.md)
         if [ ! -f "${SCRIPT_DIR}/workflow.md" ]; then
           rm -f "${TARGET}/${rel}"
@@ -324,6 +331,13 @@ for f in "${SCRIPT_DIR}/agents/"*.md; do
   echo "  复制 agents/$(basename "$f")"
 done
 
+mkdir -p "${OPENCODE_DIR}/commands"
+for f in "${SCRIPT_DIR}/commands/"*.md; do
+  [ -f "$f" ] || continue
+  cp "$f" "${OPENCODE_DIR}/commands/"
+  echo "  复制 commands/$(basename "$f")"
+done
+
 if [ -f "${SCRIPT_DIR}/agents-guide.md" ]; then
   cp "${SCRIPT_DIR}/agents-guide.md" "${OPENCODE_DIR}/"
   echo "  复制 agents-guide.md"
@@ -333,7 +347,7 @@ fi
 echo ""
 echo "==> 子代理模型依赖"
 echo "  planner / reviewer → tokenhub/glm-5.4#high"
-echo "  annotater / coder  → tokenhub/deepseek/deepseek-flash#high"
+echo "  annotater / coder / quick-coder → tokenhub/deepseek/deepseek-flash#high"
 GLOBAL_CFG=""
 for cfg in ~/.config/opencode/opencode.json ~/.config/opencode/opencode.jsonc; do
   if [ -f "$cfg" ]; then
@@ -648,6 +662,11 @@ add_manifest() {
 for f in "${SCRIPT_DIR}/agents/"*.md; do
   if [ ! -f "$f" ]; then continue; fi
   rel=".opencode/agents/$(basename "$f")"
+  if [ -f "${TARGET}/${rel}" ]; then add_manifest "${rel}"; fi
+done
+for f in "${SCRIPT_DIR}/commands/"*.md; do
+  if [ ! -f "$f" ]; then continue; fi
+  rel=".opencode/commands/$(basename "$f")"
   if [ -f "${TARGET}/${rel}" ]; then add_manifest "${rel}"; fi
 done
 if [ -f "${TARGET}/.opencode/workflow.md" ]; then add_manifest ".opencode/workflow.md"; fi

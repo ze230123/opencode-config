@@ -39,7 +39,7 @@
 
 | 路径 | 角色 | 是否分发 |
 |------|------|---------|
-| `agents/` | 子代理定义（planner / annotater / coder / reviewer） | 是 |
+| `agents/` | 子代理定义（planner / annotater / coder / quick-coder / reviewer） | 是 |
 | `skills/` | Skill 定义，每目录一个 `SKILL.md`；大 skill 的细节在 `references/`，按需读取 | 是（`tests/` 除外） |
 | `work/template/` | 模板（Swift Feature / Swift Refactor 计划、Research 调研、功能收尾 Review、代码审查、测试报告） | 是 |
 | `work/README.md` | 工作目录、命名/版本、归档 + `tmp/` 约定说明（分发到目标项目 `work/README.md`） | 是 |
@@ -57,7 +57,7 @@
 ## 修改约定
 
 - **不要“纠正” `annotater` 拼写**——这是刻意命名（见 git log 的 rename 记录），agent 文件、触发规则、文档全部引用此名。改了会全链路断裂。
-- **agent frontmatter（V2）**：`description`（含 `USE FOR` / `DO NOT USE FOR`）、`mode: subagent`、可选 `permissions` 列表（如 annotater `{ action: shell, resource: "*", effect: deny }`）、可选 `model`。本仓库 planner / reviewer 固定 `tokenhub/glm-5.4#high`，annotater / coder 固定 `tokenhub/deepseek/deepseek-flash#high`（团队统一供应商，`init.sh` 安装时提示依赖）；explore / general 继承 primary。不要用 V1 的 `permission` / `bash: deny` 写法。
+- **agent frontmatter（V2）**：`description`（含 `USE FOR` / `DO NOT USE FOR`）、`mode: subagent`、可选 `permissions` 列表（如 annotater `{ action: shell, resource: "*", effect: deny }`）、可选 `model`。本仓库 planner / reviewer 固定 `tokenhub/glm-5.4#high`，annotater / coder / quick-coder 固定 `tokenhub/deepseek/deepseek-flash#high`（团队统一供应商，`init.sh` 安装时提示依赖）；explore / general 继承 primary。不要用 V1 的 `permission` / `bash: deny` 写法。
 - **skill frontmatter**：`name`、`description`（含 `USE FOR` / `DO NOT USE FOR`）、`license`、`metadata.author/version`、`metadata.scope`（`core` = 每个 plan 必须声明 / `domain` = 按需；缺省按 `domain`）。
 - **OpenCode 配置字段（V2）**：`providers`（不是 `provider`）、`mcp.servers`（不是顶层 `mcp.<name>`）、`capabilities.input`（不是 `modalities.input`）、`permissions`（不是 `permission`）。`init.sh` 对旧字段做兼容读取/迁移，但新代码只写 V2。
 - 内容与回复均用中文，专有名词保持英文——与现有文档一致。

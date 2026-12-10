@@ -559,7 +559,7 @@ check_contains "agents-guide.md" "高频失效模式" "agents-guide 高频失效
 echo ""
 echo "=== 10. 上下文预算与归档策略检查 ==="
 
-check_contains "workflow.md" "三层上下文预算" "workflow 定义三层上下文预算"
+check_contains "workflow.md" "三层上下文" "workflow 定义三层上下文分层"
 check_contains "workflow.md" "review 满 3 轮" "workflow 定义 review 轮次上限"
 check_contains "work/README.md" "保留最终 plan + 最终 review + 最终 code-review（有则保留）+ research" "work/README 归档保留审计证据"
 check_contains "agents/reviewer.md" "归档后在输出摘要列出保留文件清单" "reviewer 归档结果写入摘要"
@@ -645,6 +645,169 @@ check_contains "agents/coder.md" "纯注释" "coder 纯改动任务禁用自动�
 check_contains "agents/reviewer.md" "Review 轮次" "reviewer 记录 review 轮次"
 check_contains "work/template/review_template.md" "Review 轮次" "review 模板记录 review 轮次"
 check_contains "work/README.md" "轮次口径" "work README 定义 review 轮次口径"
+
+# ============================================================
+# 13. 直通道与留痕一致性检查
+# ============================================================
+echo ""
+echo "=== 13. 直通道与留痕一致性检查 ==="
+
+if [ -f "${REPO_DIR}/agents/fixer.md" ]; then
+  fail "源仓残留 agents/fixer.md（已更名为 quick-coder）"
+else
+  pass "直通道子代理命名统一（quick-coder）"
+fi
+check_contains "agents/quick-coder.md" "直通道" "quick-coder 定位为直通道实施"
+check_contains "agents/quick-coder.md" "不改流程规范文件" "quick-coder 禁止改规则文件"
+if grep -q "YouZhiYuan.xcworkspace" "${REPO_DIR}/agents/quick-coder.md" 2>/dev/null; then
+  fail "quick-coder 硬编码项目命令（应取 AGENTS.md 开发命令表）"
+else
+  pass "quick-coder 不含硬编码项目命令"
+fi
+check_contains "workflow.md" "work/changelog" "workflow 要求直通道留痕"
+check_contains "workflow.md" ".opencode/changelog" "workflow 要求规则迭代记录"
+check_contains "work/README.md" "changelog" "work README 定义 changelog 载体"
+check_contains "agents/reviewer.md" "快审模式" "reviewer 定义快审模式"
+check_contains "workflow.md" "子代理摩擦上报" "workflow 集中定义摩擦上报"
+DUP=0
+for a in planner annotater coder reviewer quick-coder; do
+  if grep -q "收尾自检（规则摩擦上报" "${REPO_DIR}/agents/${a}.md" 2>/dev/null; then
+    fail "agents/${a}.md 仍保留重复的收尾自检正文（应指向 workflow 第九节）"
+    DUP=1
+  fi
+done
+[ $DUP -eq 0 ] && pass "各 agent 摩擦上报已收敛为指针"
+
+# 体量只告警（不设硬上限）：超过提示线就指出下沉方向，不阻塞、不为凑数砍有效规则
+WF_CHARS=$(wc -m < "${REPO_DIR}/workflow.md" | tr -d ' ')
+if [ "$WF_CHARS" -gt 10000 ]; then
+  warn "workflow.md 体量 ${WF_CHARS} 字符 > 10000（考虑把细则下沉到 work/README 或 friction-log）"
+else
+  pass "workflow.md 体量 ${WF_CHARS} 字符（提示线 10000，非硬上限）"
+fi
+
+# 重复正文：同一 ≥30 字整行出现在 2+ 份常驻文件中 → 告警（单一事实源被破坏）
+DUP_LINES=$(python3 - "${REPO_DIR}" <<'PYEOF'
+import os
+import sys
+from collections import defaultdict
+
+repo = sys.argv[1]
+d = defaultdict(list)
+for name in ("workflow.md", "AGENTS.md", "PROFILE.md"):
+    path = os.path.join(repo, name)
+    if not os.path.exists(path):
+        continue
+    with open(path, encoding="utf-8") as fh:
+        for i, line in enumerate(fh, 1):
+            s = line.strip().lstrip("-*|> ").strip()
+            if len(s) >= 30:
+                d[s].append(f"{name}:{i}")
+for s, loc in d.items():
+    if len(loc) > 1:
+        print(" | ".join(loc) + " :: " + s[:60])
+PYEOF
+)
+if [ -n "$DUP_LINES" ]; then
+  warn "常驻层出现重复正文（应留单一事实源 + 指针）："
+  echo "$DUP_LINES" | head -10 | sed 's/^/      /'
+else
+  pass "常驻层无跨文件重复正文"
+fi
+
+# ============================================================
+# 14. 模板头部可放行性（模板 ↔ check_handoff.sh 契约）
+# ============================================================
+echo ""
+echo "=== 14. 模板头部可放行性 ==="
+
+GATE_SMOKE_DIR="$(mktemp -d)"
+for tmpl in plan_template_swift_feature.md plan_template_swift_refactor.md; do
+  src="${REPO_DIR}/work/template/${tmpl}"
+  if [ ! -f "$src" ]; then
+    fail "${tmpl} 不存在"
+    continue
+  fi
+
+  # 14.1 版本号行必须是纯 v{占位}，行尾不得跟说明文字（否则 release 的 sed 失配并回滚）
+  if head -10 "$src" | grep -qE '^> 版本号：v\{\{[^}]*\}\}[[:space:]]*$'; then
+    pass "${tmpl} 版本号行格式可放行"
+  else
+    fail "${tmpl} 版本号行不是纯 v{占位}（行尾说明会让 check_handoff.sh release 回滚）"
+  fi
+
+  # 14.2 用模板头部真跑一次 release，断言产出「实施中」的新版
+  smoke="${GATE_SMOKE_DIR}/${tmpl%.md}"
+  mkdir -p "$smoke"
+  head -30 "$src" \
+    | sed -E -e 's/\{\{规划中[^}]*\}\}/规划中/' \
+             -e 's/\{\{未开始[^}]*\}\}/已完成/' \
+             -e 's/\{\{YYYY-MM-DD\}\}/2026-01-01/' \
+             -e 's/^> 版本号：v\{\{[^}]*\}\}.*$/> 版本号：v1.0.0/' \
+    > "${smoke}/plan-v1.0.0.md"
+
+  if GATE_LOG="${GATE_SMOKE_DIR}/gate.log" bash "${REPO_DIR}/scripts/check_handoff.sh" "${smoke}/plan-v1.0.0.md" release > "${GATE_SMOKE_DIR}/out.log" 2>&1; then
+    if [ -f "${smoke}/plan-v1.0.1.md" ] && grep -q '^> 状态：实施中' "${smoke}/plan-v1.0.1.md"; then
+      pass "${tmpl} 头部可放行（release → 实施中）"
+    else
+      fail "${tmpl} release 返回 0 但产物状态不是「实施中」"
+    fi
+  else
+    fail "${tmpl} 头部无法通过 release 门禁（模板与脚本契约已脱节）"
+    tail -5 "${GATE_SMOKE_DIR}/out.log" | sed 's/^/      /'
+  fi
+done
+rm -rf "$GATE_SMOKE_DIR"
+
+# ============================================================
+# 15. 自定义命令检查（commands/）
+# ============================================================
+echo ""
+echo "=== 15. 自定义命令检查 ==="
+
+if [ -d "${REPO_DIR}/commands" ]; then
+  pass "commands/ 目录存在"
+else
+  warn "commands/ 目录不存在（无自定义命令，init.sh 将跳过）"
+fi
+
+for cmd_file in "${REPO_DIR}/commands/"*.md; do
+  [ -f "$cmd_file" ] || continue
+  cmd_name="$(basename "$cmd_file" .md)"
+  echo ""
+  echo "--- ${cmd_name} ---"
+
+  if echo "$cmd_name" | grep -qE '^[a-z][a-z0-9-]*$'; then
+    pass "命令名为小写 kebab-case"
+  else
+    fail "命令名 $(cmd_name) 须为小写字母、数字和 -"
+  fi
+
+  if head -1 "$cmd_file" | grep -q '^---$'; then
+    pass "frontmatter 起始标记"
+  else
+    fail "frontmatter 起始标记缺失"
+    continue
+  fi
+
+  FM=$(awk 'BEGIN{c=0} /^---$/{c++; if(c==2)exit; next} {print}' "$cmd_file")
+
+  if echo "$FM" | grep -q '^description:'; then
+    pass "description 存在"
+  else
+    fail "description 缺失"
+  fi
+
+  if echo "$FM" | grep -q '^subtask:'; then
+    fail "仍在使用废弃别名 subtask（应改为 agent）"
+  else
+    pass "未使用废弃别名 subtask"
+  fi
+done
+
+check_contains "commands/audit-agents.md" "只审计" "audit-agents 声明只审计"
+check_contains "commands/audit-agents.md" "上次审计对账" "audit-agents 含上次审计对账"
+check_contains "commands/audit-agents.md" "Top 5 阻断项" "audit-agents 要求 Top 5 置顶"
 
 # ============================================================
 # 结果汇总

@@ -23,6 +23,8 @@ work/
 │       ├── research.md            # 签收归档：保留调研结论
 │       └── ...                    # 已废弃归档：全量原样移入
 ├── metrics.tsv                    # 需求质量台账（归档时追加一行）
+├── changelog/                     # 直通道变更留痕（按月一个文件，只追加）
+│   └── YYYY-MM.md
 └── template/                      # 模板（源模板覆盖更新；项目自定义模板保留）
 ```
 
@@ -30,7 +32,7 @@ work/
 
 | 文件 | 归属 | 说明 |
 |------|------|------|
-| `MEMORY.md` | 团队共享（进 git） | 经验库；顶部索引 + 按需 grep，格式见 `MEMORY.example.md` |
+| `MEMORY.md` | 团队共享（进 git） | 经验库；顶部索引 + 按需 grep |
 | `PROFILE.md` | 个人（init.sh 写入 `.gitignore`） | 名字 / 称呼 / 个人偏好；不随团队共享 |
 
 ## 文件夹命名
@@ -80,13 +82,42 @@ work/
 
 reviewer 签收后执行：
 
-1. **先沉淀**：按 `MEMORY.example.md` 将有价值经验写入 `MEMORY.md`（P2 处置、P1 后续 plan 路径、research 的「结论与建议」含备选方案否决理由）
+1. **先沉淀**：按 `MEMORY.md` 顶部索引 + 条目格式写入有价值经验（P2 处置、P1 后续 plan 路径、research 的「结论与建议」含备选方案否决理由）
 2. **自包含检查**：plan 不得依赖 `research.md` / `review-*.md` 的章节跳转；被引小节与「验收实测表（命令 + 输出 + 通过 / 不通过）」内联进 plan 附录。`research.md` 与最终 `review` 仍作为独立审计证据保留
 3. **清理**：删除旧版 plan、中间版本 `review` / `code-review` / `test-report`；**保留最终 plan + 最终 review + 最终 code-review（有则保留）+ research**
 4. **移动**：文件夹整体移到 `work/archive/{模块名}/`；已废弃需求全量移入，不删文件。删除 / 移动用 shell `rm` / `mv` 执行，操作前核对模块名与功能名，避免误动其他需求
 5. **git 索引**：`work/` 进 git 时跑 `git add -A work/`，再 `git status --short -- work/` 确认无 `AD` 残留；只动索引、禁止提交，不对归档文件用 `git rm --cached`。`work/` 不入库（`git check-ignore -q work/`）时跳过
 6. 归档结果写入 reviewer 输出摘要（保留文件清单）
 7. **台账**：向 `work/metrics.tsv` 追加一行（一个需求一行，不覆盖）；`ann_miss`（漏报回灌）用主 Agent 归档前提供的下游缺口数，其余从 plan「附：批注台账」与 review 读取
+
+## changelog/ — 直通道变更留痕
+
+直通道（不经 plan）的每次交付**必须**在这里追加一条，作为团队可见的交付凭证——`tmp/` 不进 git，不作凭证。
+
+- **文件**：`work/changelog/YYYY-MM.md`（按交付日期归月，只追加，不回头改写）
+- **写入者**：主 Agent（QuickCoder / coder 只回证据，不写此文件）
+- **粒度**：一次交付一条，不记过程、不记调试流水
+- **进 git**：随 `work/` 一起提交，团队可查、可回溯
+
+单条格式：
+
+```markdown
+### 2026-12-10 · [L1] AGENTS.md UITests 表述修正
+- 文件：AGENTS.md（+2/-1）
+- 验证：文档类，无需编译；grep 复核 4 个 scheme 均 skipped="NO"
+- 未自证：无
+- commit：未提交（等合并）
+```
+
+字段口径：
+
+| 字段 | 含义 |
+|---|---|
+| 级别 | `L1` 文本 / 规则类直改；`L2` 代码类经 QuickCoder |
+| 文件 | 改了哪几个文件，`+a/-b` 行数 |
+| 验证 | 证据三行摘要（编译 / lint / 测试）或 L1 的复核方式 |
+| 未自证 | 视觉 / 交互 / 真机点按等移交项；无则写「无」 |
+| commit | 是否已提交；未提交写「等合并」 |
 
 ## 数据统计（迭代用）
 
@@ -121,6 +152,7 @@ reviewer 签收后执行：
 - **单测随实现**：planner 定义测试环境与用例清单，coder 每 Step 补 / 更新单测并跑 `xcodebuild test`，reviewer 只执行并抽查（写法遵循 `testing-standards` skill）
 - **状态值**：只用 `规划中 / 实施中 / review 中 / review 打回 / 已完成 / 已废弃`；P2 写备注，不写 `已完成（P2 遗留）`
 - **review 上限**：同一需求 review 满 3 轮仍未签收 → 主 Agent 停止自动往返，交用户裁决；轮次口径为「一次 reviewer 调用并产出 review 文档 = 1 轮」，计数写入 review 头部
+- **直通道留痕**：每次直通道交付在 `work/changelog/YYYY-MM.md` 追加一条，未留痕视为未交付
 
 ## tmp/ — 临时文件目录
 

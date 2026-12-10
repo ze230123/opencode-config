@@ -31,7 +31,8 @@ git pull
 | 目录/文件 | 说明 |
 |----------|------|
 | `workflow.md` | 工作流约束（核心原则、协作流程、职责边界、上下文管理、证据规则） |
-| `agents/` | 自定义 Agent（planner, annotater, coder, reviewer） |
+| `agents/` | 自定义 Agent（planner, annotater, coder, quick-coder, reviewer） |
+| `commands/` | 自定义命令（`/audit-agents`：Agent 体系只读体检） |
 | `skills/` | Skill 定义（coding-standards, comment-standards, naming-conventions, testing-standards, os-logger, urouter, network, ubase）；大 skill 的细节在 `references/`，按需读取 |
 | `work/template/` | 模板（Swift Feature / Swift Refactor 计划、Research 调研、功能收尾 Review、代码审查、测试报告） |
 | `work/README.md` | 工作目录、命名/版本、归档与 `tmp/` 临时目录约定说明 |
@@ -46,7 +47,7 @@ git pull
 `init.sh` 会自动完成以下配置：
 
 - 复制 `workflow.md` 到项目 `.opencode/workflow.md`（工作流约束）
-- 复制 Agent、Skill 到项目 `.opencode/` 目录；skill 目录下除 `tests/` 外的全部文件都会分发（含 `references/`）；复制模板到项目 `work/template/`，复制工作目录说明到 `work/README.md`
+- 复制 Agent、Skill、Command 到项目 `.opencode/` 目录；skill 目录下除 `tests/` 外的全部文件都会分发（含 `references/`）；复制模板到项目 `work/template/`，复制工作目录说明到 `work/README.md`
 - 基础规范 skill（`metadata.scope: core`）强制安装：plan 只声明本次需要的 skill，但 core 是每条实施的底线，避免 planner 声明后 coder 加载不到
 - 幂等配置目标项目 `.gitignore`：追加 `tmp/`（临时文件）、`PROFILE.md`（个人配置，不共享）、`opencode.json*.bak`（配置备份）、`.opencode/gate.log`（门禁调用日志，运行时数据）
 - 自动清理目标项目中旧版的 `plans/template/`、`reviews/template/`（模板已并入 `work/template/`；`plans/`、`reviews/` 下的历史文档保留，需手动迁移到 `work/active/{模块名}/{功能名}/`）
@@ -54,7 +55,7 @@ git pull
 - 生成 `PROFILE.md`（个人配置）与 `MEMORY.md`（团队经验库，仅当不存在时创建）
 - 用 `.opencode/.opencode-config-manifest` 记录已分发文件：源中删除的旧文件会被清理，项目自己新增的 agent / skill / template 不会被误删
 - 分发 `Scripts/stats_sessions.py`（会话统计）；首次创建 `work/metrics.tsv`（需求质量台账，运行数据，更新不覆盖）；门禁调用记录由 `check_handoff.sh` 写入 `.opencode/gate.log`
-- 安装结束提示子代理固定模型依赖（planner / reviewer → `tokenhub/glm-5.4#high`，annotater / coder → `tokenhub/deepseek/deepseek-flash#high`），并校验全局配置 `providers.tokenhub.models` 是否含对应模型；缺失只告警不阻断，补齐后子代理方可启动
+- 安装结束提示子代理固定模型依赖（planner / reviewer → `tokenhub/glm-5.4#high`，annotater / coder / quick-coder → `tokenhub/deepseek/deepseek-flash#high`），并校验全局配置 `providers.tokenhub.models` 是否含对应模型；缺失只告警不阻断，补齐后子代理方可启动
 - `--all-skills` 或无可用终端时自动进入非交互模式，不会卡在 `PROFILE.md` 提问
 
 `workflow.md` 与 `AGENTS.md` 各司其职：
@@ -71,7 +72,7 @@ git pull
 
 | 目标 | 再次安装时 |
 |------|-----------|
-| `.opencode/workflow.md`、`.opencode/agents/*.md`、`.opencode/agents-guide.md` | 总是覆盖 |
+| `.opencode/workflow.md`、`.opencode/agents/*.md`、`.opencode/agents-guide.md`、`.opencode/commands/*.md` | 总是覆盖 |
 | `.opencode/skills/<name>/SKILL.md` | 选中的覆盖，未选中的保留 |
 | `work/template/*.md`、`work/README.md` | 总是覆盖 |
 | `PROFILE.md`、`MEMORY.md` | 仅当不存在时创建，永不覆盖 |

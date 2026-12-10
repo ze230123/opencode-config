@@ -16,7 +16,7 @@ metadata:
 
 | 成员 | 规则 | 理由 |
 |------|------|------|
-| public/open 类/结构体/枚举/协议及其公开成员 | `///` **必加**，参数**全列**，有返回值必写 `- Returns:` | API 契约，调用方看不到实现；同时是 `Scripts/doc_params.py` 门禁口径 |
+| public/open 类/结构体/枚举/协议及其公开成员 | `///` **必加**，参数**全列**，有返回值必写 `- Returns:` | API 契约，调用方看不到实现；同时是代码审查的判定口径 |
 | internal/private **带参数 / 返回值 / 抛错 / 副作用**的方法 | `///` Summary **必加**；参数语义不自解释时补 `- Parameter(s):` | 团队协作：Quick Help（⌥点击）直接可见，读实现不用跳转 |
 | internal/private 属性、无参简单方法 | 仅当类型/语义不直观时加 | 价值密度 |
 | 显而易见的属性（`var name: String`、同名字段纯数据模型） | **不加** | 加了是噪音 |
@@ -44,7 +44,7 @@ func queryCollege(code: String, forceRefresh: Bool) throws -> Bool
 | **紧凑式（不插空行）** | Summary 一句话后**紧跟** `- Parameter(s):`，中间不空行；与 `- Returns:` / `- Throws:` 之间同样不空行。全库统一风格，也避免把 `file_length` 400 行预算烧在空行上 |
 | Summary 一句话 | ≤150 字符，中文，描述行为而非复述名称；不写链接与其他符号名 |
 | **参数名写内部名** | `func scrollToRow(at indexPath:)` → 写 `indexPath:`，不写 `at:` |
-| **自研公开 API 参数必须全列** | 系统协议实现（`webView(_:...)`、`tableView(_:...)` 等）与系统类覆写（`draw(_:)` 等）可不列，口径同 `Scripts/doc_params.py` 排除清单 |
+| **自研公开 API 参数必须全列** | 系统协议实现（`webView(_:...)`、`tableView(_:...)` 等）与系统类覆写（`draw(_:)` 等）可不列，按上表排除口径 |
 | 有返回值必写 `- Returns:` | 返回 `Void` 的不写；返回 `nil` 的含义在 Returns 里说明 |
 | `throws` / `rethrows` 必写 `- Throws:` | 写清什么情况抛、抛什么错误 |
 | 各段最多一个 | 一个注释里 `- Returns:` / `- Throws:` 只能出现一次（DocC 定义重复行为未定义） |

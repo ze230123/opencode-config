@@ -110,17 +110,15 @@
 
 **P2 遗留处置：** {{逐条写明「接受 / 后续观察 / 转技术债」，并说明已沉淀进 MEMORY.md}}
 
-**归档保留文件：** `plan-v{主.次.修订}.md` + 最终 `review-v{主.次.修订}.md` + `research.md`（旧版 plan 与中间报告已清理）
+**归档保留文件：** 最终 `plan` + 最终 `review` + 最终 `code-review`（有则保留）+ `research.md`（旧版 plan 与中间报告已清理）
 
 **签收日期：** {{YYYY-MM-DD}}
 
 **备注：** {{选填，如：P2 遗留问题已记录，不阻塞上线}}
 
-**归档**（签收后由 reviewer 执行，规则见 `work/README.md`「版本号」「归档」）：
+**归档**（签收后由 reviewer 执行）：按 `work/README.md`「归档」**七步**顺序执行——先沉淀 → 自包含检查 → 清理 → 移动 → git 索引 → 结果写摘要 → metrics 台账；步骤细则以该文件为单一事实源，本文不复述。
 
-1. 先沉淀：按 `MEMORY.example.md` 格式把经验、P2 处置、P1 后续 plan 路径写入 `MEMORY.md`；research 的「结论与建议」（可行性结论、推荐方案理由、备选方案为什么不选）一并沉淀
-2. 清理需求文件夹：删除旧版 plan 及中间 `review-*.md`、`code-review-*.md`、`test-report-*.md`，**保留最终 plan + 最终 review + research**（状态必须是 `已完成`）
-3. 移动：文件夹整体移至 `work/archive/{模块名}/`
+> 保留清单同样以 `work/README.md` 为准：最终 plan + 最终 review + 最终 code-review（有则保留）+ research。
 
 ---
 
